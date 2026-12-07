@@ -1,0 +1,190 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import bcrypt from 'bcryptjs';
+import { and, eq } from 'drizzle-orm';
+import { db, schema } from '@/db';
+import { requireSession } from '@/lib/auth';
+import { createAccount, moveStage } from '@/lib/services';
+import { encrypt, sha256, token } from '@/lib/crypto';
+import { runListening, refreshMunicipality } from '@/lib/jobs';
+import { emit, EVENTS, deliverPending } from '@/lib/webhooks/outbound';
+import { CONSORCIO_PADRAO, simularConsorcio, type ConsorcioInput } from '@/lib/engines/consorcio';
+import { DIMENSIONS } from '@/lib/engines/score';
+
+/** Mensagem única (segredo recém-criado) em cookie httpOnly de 60 s, nunca na URL. */
+async function flash(msg: string) {
+  (await cookies()).set('nexo_flash', msg, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', maxAge: 60, path: '/' });
+}
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const numOrU = (f: FormData, k: string) => { const v = Number(str(f, k)); return str(f, k) && Number.isFinite(v) ? v : undefined; };
+
+export async function addAccount(f: FormData) {
+  const s = await requireSession();
+  const acc = await createAccount(s.org, {
+    type: str(f, 'type') === 'instituicao' ? 'instituicao' : 'produtor', name: str(f, 'name'), cnpj: str(f, 'cnpj') || undefined,
+    areaHa: numOrU(f, 'areaHa'), culture: str(f, 'culture') || undefined, carStatus: str(f, 'carStatus') || undefined,
+    ruralPortfolioMi: numOrU(f, 'ruralPortfolioMi'), ibge: numOrU(f, 'ibge'), source: str(f, 'source') || 'Cadastro manual',
+    contact: str(f, 'contactName') ? { name: str(f, 'contactName'), role: str(f, 'contactRole'), email: str(f, 'email') || undefined, whatsappOptIn: f.get('optin') === 'on' } : undefined,
+  }, s.uid);
+  redirect(`/contatos/${acc.id}`);
+}
+
+export async function setStage(f: FormData) {
+  const s = await requireSession();
+  await moveStage(s.org, str(f, 'id'), str(f, 'stage') as (typeof schema.stageEnum.enumValues)[number], s.uid);
+  revalidatePath('/pipeline'); revalidatePath(`/contatos/${str(f, 'account')}`);
+}
+
+export async function updateOpp(f: FormData) {
+  const s = await requireSession();
+  const next = str(f, 'nextStepAt');
+  await db.update(schema.opportunities).set({ value: numOrU(f, 'value') ?? 0, nextStep: str(f, 'nextStep'), nextStepAt: next ? new Date(next + 'T12:00:00-03:00') : null, updatedAt: new Date() })
+    .where(and(eq(schema.opportunities.id, str(f, 'id')), eq(schema.opportunities.orgId, s.org)));
+  revalidatePath(`/contatos/${str(f, 'account')}`);
+}
+
+export async function toggleCadence(f: FormData) {
+  const s = await requireSession();
+  const [o] = await db.select().from(schema.opportunities).where(and(eq(schema.opportunities.id, str(f, 'id')), eq(schema.opportunities.orgId, s.org)));
+  const i = Number(str(f, 'step'));
+  const done = o.cadenceDone.includes(i) ? o.cadenceDone.filter((x) => x !== i) : [...o.cadenceDone, i];
+  await db.update(schema.opportunities).set({ cadenceDone: done }).where(eq(schema.opportunities.id, o.id));
+  if (!o.cadenceDone.includes(i)) await db.insert(schema.activities).values({ orgId: s.org, accountId: o.accountId, opportunityId: o.id, userId: s.uid, kind: str(f, 'kind') || 'nota', body: `Cadência: ${str(f, 'label')}` });
+  revalidatePath(`/contatos/${o.accountId}`);
+}
+
+export async function addNote(f: FormData) {
+  const s = await requireSession();
+  await db.insert(schema.activities).values({ orgId: s.org, accountId: str(f, 'account'), userId: s.uid, kind: str(f, 'kind') || 'nota', body: str(f, 'body') });
+  revalidatePath(`/contatos/${str(f, 'account')}`);
+}
+
+export async function updateOwn(f: FormData) {
+  const s = await requireSession();
+  await db.update(schema.accounts).set({ own: { ndvi: numOrU(f, 'ndvi'), div: numOrU(f, 'div'), jur: numOrU(f, 'jur') }, carStatus: str(f, 'carStatus'), areaHa: numOrU(f, 'areaHa'), culture: str(f, 'culture') || null, optOut: f.get('optOut') === 'on', updatedAt: new Date() })
+    .where(and(eq(schema.accounts.id, str(f, 'id')), eq(schema.accounts.orgId, s.org)));
+  revalidatePath(`/contatos/${str(f, 'id')}`);
+}
+
+export async function saveSimulation(f: FormData) {
+  const s = await requireSession();
+  const input: ConsorcioInput = { ...CONSORCIO_PADRAO };
+  for (const k of Object.keys(CONSORCIO_PADRAO) as (keyof ConsorcioInput)[]) { const v = numOrU(f, k); if (v != null) input[k] = v; }
+  const accountId = str(f, 'accountId') || null;
+  const result = simularConsorcio({ ...input, areaHa: numOrU(f, 'areaHa') });
+  const [sim] = await db.insert(schema.simulations).values({ orgId: s.org, accountId, input, result }).returning();
+  if (accountId) {
+    const value = input.carta * input.ondas;
+    const [o] = await db.select().from(schema.opportunities).where(and(eq(schema.opportunities.accountId, accountId), eq(schema.opportunities.orgId, s.org)));
+    if (o) {
+      await db.update(schema.opportunities).set({ value, updatedAt: new Date() }).where(eq(schema.opportunities.id, o.id));
+      if (o.stage === 'pesquisa' || o.stage === 'qualificada') await moveStage(s.org, o.id, 'proposta', s.uid);
+    }
+  }
+  await emit(s.org, 'simulation.created', { id: sim.id, accountId, result });
+  redirect(accountId ? `/contatos/${accountId}` : '/consorcio?salvo=1');
+}
+
+export async function saveWeights(f: FormData) {
+  const s = await requireSession();
+  const w = Object.fromEntries(DIMENSIONS.map((d) => [d.id, Math.max(0, Math.min(100, numOrU(f, d.id) ?? 0))]));
+  await db.insert(schema.scoreWeights).values({ orgId: s.org, weights: w }).onConflictDoUpdate({ target: schema.scoreWeights.orgId, set: { weights: w, updatedAt: new Date() } });
+  revalidatePath('/agro-sense');
+}
+
+export async function refreshMuni(f: FormData) {
+  await requireSession(['admin', 'analista']);
+  const [m] = await db.select().from(schema.municipalities).where(eq(schema.municipalities.ibge, Number(str(f, 'ibge'))));
+  if (m) await refreshMunicipality(m);
+  revalidatePath('/agro-sense');
+}
+
+/* ---------- Listening ---------- */
+export async function addTopic(f: FormData) {
+  const s = await requireSession();
+  const term = str(f, 'term');
+  if (term) await db.insert(schema.topics).values({ orgId: s.org, term }).onConflictDoNothing();
+  revalidatePath('/listening');
+}
+export async function removeTopic(f: FormData) {
+  const s = await requireSession();
+  await db.delete(schema.topics).where(and(eq(schema.topics.id, str(f, 'id')), eq(schema.topics.orgId, s.org)));
+  revalidatePath('/listening');
+}
+export async function reviewSignal(f: FormData) {
+  const s = await requireSession();
+  await db.update(schema.signals).set({ sentiment: str(f, 'sentiment') as 'positivo', reviewed: true }).where(and(eq(schema.signals.id, str(f, 'id')), eq(schema.signals.orgId, s.org)));
+  revalidatePath('/listening');
+}
+export async function convertSignal(f: FormData) {
+  const s = await requireSession();
+  const [sig] = await db.select().from(schema.signals).where(and(eq(schema.signals.id, str(f, 'id')), eq(schema.signals.orgId, s.org)));
+  const acc = await createAccount(s.org, {
+    type: str(f, 'type') === 'instituicao' ? 'instituicao' : 'produtor', name: str(f, 'name') || `A identificar · ${sig.author ?? sig.connector}`,
+    cnpj: str(f, 'cnpj') || undefined, ibge: sig.ibge ?? undefined, source: `Sinal social · ${sig.connector}`, note: `Sinal revisado: ${sig.url ?? ''}\n${sig.body.slice(0, 500)}`,
+  }, s.uid);
+  await db.update(schema.signals).set({ accountId: acc.id, reviewed: true }).where(eq(schema.signals.id, sig.id));
+  await emit(s.org, 'signal.converted', { signalId: sig.id, accountId: acc.id });
+  redirect(`/contatos/${acc.id}`);
+}
+export async function runConnectorNow(f: FormData) {
+  const s = await requireSession(['admin', 'analista']);
+  await runListening(s.org, str(f, 'connector'));
+  revalidatePath('/listening'); revalidatePath('/integracoes');
+}
+
+/* ---------- Integrações ---------- */
+export async function saveConnection(f: FormData) {
+  const s = await requireSession(['admin']);
+  const connector = str(f, 'connector');
+  const config: Record<string, unknown> = {};
+  for (const [k, v] of f.entries()) if (k.startsWith('cfg.') && String(v).trim()) config[k.slice(4)] = k === 'cfg.feeds' ? String(v).split(/\s+/).filter(Boolean) : String(v).trim();
+  const secret = str(f, 'secret');
+  await db.insert(schema.connections).values({ orgId: s.org, connector, config, secret: secret ? encrypt(secret) : null, enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 })
+    .onConflictDoUpdate({ target: [schema.connections.orgId, schema.connections.connector], set: { config, ...(secret ? { secret: encrypt(secret) } : {}), enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 } });
+  revalidatePath('/integracoes');
+}
+export async function createInbound(f: FormData) {
+  const s = await requireSession(['admin']);
+  await db.insert(schema.inboundSecrets).values({ orgId: s.org, source: str(f, 'source'), token: token(18), secret: token(32) })
+    .onConflictDoUpdate({ target: [schema.inboundSecrets.orgId, schema.inboundSecrets.source], set: { token: token(18), secret: token(32) } });
+  revalidatePath('/integracoes');
+}
+export async function addEndpoint(f: FormData) {
+  const s = await requireSession(['admin']);
+  const url = str(f, 'url');
+  if (!/^https:\/\//.test(url)) throw new Error('Use uma URL https');
+  const events = f.getAll('events').map(String).filter((e) => e === '*' || (EVENTS as readonly string[]).includes(e));
+  await db.insert(schema.webhookEndpoints).values({ orgId: s.org, url, events: events.length ? events : ['*'], secret: 'whsec_' + token(24) });
+  revalidatePath('/integracoes');
+}
+export async function removeEndpoint(f: FormData) {
+  const s = await requireSession(['admin']);
+  await db.delete(schema.webhookEndpoints).where(and(eq(schema.webhookEndpoints.id, str(f, 'id')), eq(schema.webhookEndpoints.orgId, s.org)));
+  revalidatePath('/integracoes');
+}
+export async function testEndpoint(f: FormData) {
+  const s = await requireSession(['admin']);
+  const [e] = await db.select().from(schema.webhookEndpoints).where(and(eq(schema.webhookEndpoints.id, str(f, 'id')), eq(schema.webhookEndpoints.orgId, s.org)));
+  if (e) { await db.insert(schema.webhookDeliveries).values({ endpointId: e.id, event: 'ping', payload: { event: 'ping', createdAt: new Date().toISOString() } }); await deliverPending(10); }
+  revalidatePath('/integracoes');
+}
+export async function createApiKey(f: FormData) {
+  const s = await requireSession(['admin']);
+  const raw = 'nexo_' + token(24);
+  await db.insert(schema.apiKeys).values({ orgId: s.org, name: str(f, 'name') || 'Chave', prefix: raw.slice(0, 10), hash: sha256(raw) });
+  await flash(`Nova chave (copie agora, ela não aparece de novo): ${raw}`);
+  redirect('/integracoes#api');
+}
+
+/* ---------- Usuários ---------- */
+export async function inviteUser(f: FormData) {
+  const s = await requireSession(['admin']);
+  const pwd = token(9);
+  await db.insert(schema.users).values({ orgId: s.org, name: str(f, 'name'), email: str(f, 'email').toLowerCase(), role: (str(f, 'role') || 'sdr') as 'sdr', passwordHash: await bcrypt.hash(pwd, 12) });
+  await flash(`Senha temporária de ${str(f, 'email')}: ${pwd} (entregue por canal seguro e peça a troca)`);
+  redirect('/configuracoes');
+}

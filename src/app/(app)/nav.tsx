@@ -1,0 +1,28 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const GROUPS: [string, [string, string, string][]][] = [
+  ['Operação', [['/visao', '', 'Visão geral']]],
+  ['Sales Intelligence', [['/contatos', 'SYS/01', 'Contatos e contas'], ['/pipeline', 'SYS/03', 'Pipeline'], ['/listening', 'SYS/04', 'Social Listening'], ['/reunioes', 'SYS/06', 'Cadências e reuniões']]],
+  ['Crédito agro', [['/consorcio', 'M1', 'Consórcio em Ondas'], ['/agro-sense', 'M2', 'Agro-Sense Score']]],
+  ['Plataforma', [['/integracoes', 'API', 'Integrações e webhooks'], ['/configuracoes', '', 'Configurações']]],
+];
+
+export function Nav({ name, org }: { name: string; org: string }) {
+  const p = usePathname();
+  return (
+    <nav className="side" aria-label="Módulos">
+      <div className="brand">nexo<small>Sales Intelligence · Agro</small></div>
+      {GROUPS.map(([g, items]) => (
+        <div key={g} style={{ display: 'contents' }}>
+          <div className="grp">{g}</div>
+          {items.map(([href, code, label]) => (
+            <Link key={href} href={href} className={p.startsWith(href) ? 'on' : ''}><code>{code}</code>{label}</Link>
+          ))}
+        </div>
+      ))}
+      <div className="me">{name} · {org}<form action="/api/auth/logout" method="post"><button className="sm" style={{ marginTop: 8 }}>Sair</button></form></div>
+    </nav>
+  );
+}

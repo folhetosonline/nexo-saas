@@ -1,0 +1,61 @@
+/* NEXO · Sales Intelligence. Escuro por padrão, como o NEXO Revenue; tokens prontos para trocar pela identidade final. */
+:root{--bg:#0B100D;--panel:#111814;--panel2:#16201A;--ink:#ECE8DC;--soft:#A9B5AC;--mute:#76857B;--line:#223029;
+ --gold:#E0B04E;--green:#6FC08F;--red:#E98A6F;--blue:#6DB8D8;--radius:14px;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+a{color:var(--gold)}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;margin:0;line-height:1.1;letter-spacing:-.01em}
+h1{font-size:clamp(24px,2.6vw,34px)}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px}
+.shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100%}
+.side{background:#080C0A;border-right:1px solid var(--line);padding:20px 12px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.brand{font:700 24px 'Space Grotesk';padding:0 10px 2px}.brand small{display:block;font:400 12px Inter;color:var(--mute)}
+.grp{font-size:12px;color:var(--mute);margin:16px 10px 4px}
+.side a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--ink);text-decoration:none;min-height:40px}
+.side a:hover{background:var(--panel2)}.side a.on{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
+.side a code{font:600 11px 'Space Grotesk';color:var(--mute);width:42px}
+.side .me{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
+main{padding:clamp(18px,2.6vw,34px) clamp(16px,3vw,40px) 60px;max-width:1360px;width:100%}
+.top{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:end;margin-bottom:20px}
+.top p{margin:6px 0 0;color:var(--soft);max-width:72ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.g2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.g2e{grid-template-columns:repeat(2,minmax(0,1fr))}.gside{grid-template-columns:minmax(0,340px) minmax(0,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.kpi span{display:block;font-size:12px;color:var(--mute)}.kpi b{display:block;font:700 30px 'Space Grotesk';margin:2px 0}.kpi small{color:var(--soft);font-size:13px}
+.kpi.hi b{color:var(--gold)}
+.btn,button,input,select,textarea{font:500 14px Inter,sans-serif;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 14px}
+textarea{padding:10px;min-height:80px;width:100%}input,select{font-size:15px}
+.btn,button{cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.pri{background:var(--gold);color:#14231A;border-color:var(--gold);font-weight:600}
+.sm{min-height:32px;padding:0 10px;font-size:13px}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;font-weight:600;color:var(--mute)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--panel2);color:var(--soft);white-space:nowrap;border:1px solid var(--line)}
+.rA,.rB,.positivo,.ok,.entregue{color:var(--green)}.rC,.revisar,.pendente,.rodando{color:var(--gold)}.rD,.rE,.negativo,.erro,.falhou{color:var(--red)}.neutro{color:var(--soft)}
+.bar{display:grid;grid-template-columns:minmax(90px,160px) minmax(0,1fr) max-content;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.bar .tr{background:var(--panel2);border-radius:4px;height:12px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold);border-radius:4px}
+.bar b{font-weight:600;text-align:right;white-space:nowrap}
+.muted{color:var(--soft);font-size:13px}.note{color:var(--mute);font-size:12px}
+.warn{border-left:3px solid var(--gold);background:#E0B04E12;padding:10px 14px;border-radius:0 10px 10px 0;font-size:13px;margin:12px 0}
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:10px;overflow-x:auto}
+.col{background:#0E1511;border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:240px}
+.col h3{display:flex;justify-content:space-between;margin:2px 4px 10px}.col h3 small{font:400 12px Inter;color:var(--mute)}
+.op{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px;margin-bottom:8px;font-size:13px}
+.op a{color:var(--ink);font-weight:600;text-decoration:none}
+.post{padding:12px 0;border-bottom:1px solid var(--line)}.post:last-child{border:0}.post p{margin:4px 0 8px}
+.f{display:grid;gap:4px;margin:10px 0}.f label{font-size:13px;color:var(--soft)}
+.big{font:700 clamp(38px,5vw,60px) 'Space Grotesk';color:var(--gold);line-height:1}
+.chart{display:flex;align-items:flex-end;gap:2px;height:180px;padding-top:8px;border-bottom:1px solid var(--line)}
+.chart div{flex:1;background:var(--gold);border-radius:2px 2px 0 0;min-height:1px;opacity:.9}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:4px}
+.login{min-height:100%;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.login .l{padding:clamp(28px,6vw,80px);display:flex;flex-direction:column;justify-content:center;background:radial-gradient(120% 80% at 0% 100%,#1C2A21 0%,#0B100D 60%)}
+.login .l h1{font-size:clamp(32px,4vw,52px);line-height:1.05;max-width:12ch}
+.login .r{padding:clamp(28px,6vw,80px);display:flex;flex-direction:column;justify-content:center;gap:12px;max-width:480px}
+.login input{width:100%}
+code.k{font:12px ui-monospace,monospace;background:var(--panel2);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+@media(max-width:1100px){.g2,.gside{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;z-index:5;align-items:center}
+ .side .grp,.side .me,.brand small,.side a code{display:none}.side a{flex:none}.g2e,.login{grid-template-columns:minmax(0,1fr)}}

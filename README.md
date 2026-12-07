@@ -1,0 +1,45 @@
+# NEXO · Sales Intelligence Agro
+
+SaaS multi-empresa que junta o **Módulo 1 (Consórcio em Ondas)**, o **Módulo 2 (score Agro-Sense)** e a operação comercial do NEXO Revenue: contatos e contas, pipeline, social listening, cadências, integrações, webhooks e API REST.
+
+## Stack
+Next.js 15 (App Router, server actions) · Postgres (Supabase ou qualquer Postgres) com Drizzle ORM · sessão JWT em cookie httpOnly · cron do Vercel (ou qualquer agendador chamando `/api/cron/*`).
+
+## Subir em 10 minutos
+1. Crie um projeto no Supabase e copie a connection string (modo *Transaction pooler*).
+2. `cp .env.example .env.local` e preencha `DATABASE_URL`, `SESSION_SECRET`, `CRON_SECRET`, `ENCRYPTION_KEY` (`openssl rand -base64 32`), `APP_URL`.
+3. `npm install && npm run db:migrate && npm run db:seed` (municípios-foco; `npx tsx scripts/seed.mts --demo` cria uma carteira de exemplo marcada como exemplo).
+4. `npm run dev` e abra `/login`: o primeiro acesso cria o workspace e o administrador.
+5. Deploy: importe o repositório no Vercel, cole as mesmas variáveis. O `vercel.json` agenda os jobs (listening a cada 3 h, dados públicos às 05:30 UTC, fila de webhooks a cada 10 min). O job de dados públicos leva ~4 s por município: no plano Hobby (60 s) reduza o lote em `refreshActiveMunicipalities`.
+
+## Integrações
+| Tipo | Fonte | Chave |
+|---|---|---|
+| Enriquecimento | Receita Federal via BrasilAPI (CNPJ, CNAE, município, sócios) | não |
+| Agro-Sense | IBGE PAM/SIDRA, BCB SGS 21148/21136 e SICOR (Olinda), ComexStat, Open-Meteo ERA5 | não |
+| Agro-Sense | DataJud/CNJ (RJ e execuções por comarca) | `DATAJUD_API_KEY` (chave pública do CNJ) |
+| Agro-Sense | Sentinel-2 NDVI (Copernicus Statistical API) | `SENTINEL_CLIENT_ID/SECRET` |
+| Listening | Portais agro por RSS | não |
+| Listening | YouTube Data API v3 | `YOUTUBE_API_KEY` |
+| Listening | Reddit Data API | `REDDIT_CLIENT_ID/SECRET` |
+| Listening | LinkedIn Community Management (só a página da empresa) | token OAuth + URN na tela Integrações |
+| Listening | Instagram Graph (conta profissional própria) | token na tela Integrações |
+| Entrada | Meta Lead Ads, LinkedIn Lead Gen, qualquer formulário/CRM/n8n/Zapier | URL + segredo HMAC gerados na tela |
+| Saída | Webhooks assinados (`X-Nexo-Signature`) com fila e retry exponencial | segredo por endpoint |
+| API | `/api/v1` com chave Bearer; spec em `/api/v1/openapi.json` | gerada na tela |
+
+**LinkedIn:** sem raspagem de perfis (proibida pelos termos). Entram comentários da página própria, leads dos Lead Gen Forms e contas cadastradas à mão pelo SDR com a origem registrada.
+
+**LGPD:** toda conta guarda a origem do dado; opt-out bloqueia a cadência; WhatsApp só com opt-in; SCR do produtor só com autorização dele; tokens e chaves de conectores ficam cifrados (AES-256-GCM).
+
+## Eventos de webhook
+`account.created`, `opportunity.created`, `opportunity.stage_changed`, `signal.created`, `signal.converted`, `score.updated`, `simulation.created`.
+Assinatura: `sha256=HMAC_SHA256(segredo, "{X-Nexo-Timestamp}.{corpo}")`.
+
+## Testes
+`npm test` (motores de consórcio, score, ICP e sentimento) · `npm run lint` (TypeScript).
+
+## Pendências conhecidas
+- Índices regionais de inadimplência usam a série nacional do BCB até importarmos o SCR.data por UF.
+- O endpoint `/cities` do ComexStat e o filtro do SICOR seguem a documentação pública; validar no primeiro deploy (meu ambiente de build não alcança esses hosts).
+- Layout segue a estrutura do NEXO Revenue (módulos SYS/01–07, tema escuro); cores e fontes estão em `src/app/globals.css` para trocar pela identidade final.

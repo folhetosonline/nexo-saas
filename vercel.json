@@ -1,0 +1,7 @@
+{
+  "crons": [
+    { "path": "/api/cron/listening", "schedule": "0 */3 * * *" },
+    { "path": "/api/cron/dados-publicos", "schedule": "30 5 * * *" },
+    { "path": "/api/cron/webhooks", "schedule": "*/10 * * * *" }
+  ]
+}
