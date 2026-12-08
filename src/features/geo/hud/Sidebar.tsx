@@ -6,6 +6,7 @@ import { colorAt } from '../lib/colormap';
 import { set, useStore } from '../store';
 import { flyToField } from '../map/MapView';
 import { Tip } from './ui';
+import { NexoWordmark } from '@/components/NexoWordmark';
 
 /** Tendência de vigor por talhão: NDVI médio na data atual vs 2 imagens antes. Calculado uma vez por data. */
 function useTrends(dateIdx: number) {
@@ -34,8 +35,7 @@ export const Sidebar = memo(function Sidebar() {
   return (
     <aside className="hud absolute bottom-3 left-3 top-3 z-20 flex w-[300px] flex-col overflow-hidden" aria-label="Fazendas, safras e talhões">
       <header className="flex items-center gap-2 px-3 pb-2 pt-3">
-        <div className="grid h-7 w-7 place-items-center rounded-md bg-accent text-[13px] font-bold text-accent-ink">n</div>
-        <div className="min-w-0 flex-1"><div className="text-sm font-semibold leading-tight">nexo</div><div className="text-2xs text-fg-3">Agro Intelligence · Talhões</div></div>
+        <a href="/visao" className="nexo-brand min-w-0 flex-1 rounded-md" aria-label="nexo, voltar para a visão geral"><NexoWordmark width={84} color="#e3f8f1" /><div className="mt-1.5 text-2xs text-fg-3">Agro Intelligence · Talhões</div></a>
         <Tip label="Recolher" keys={['[']}><button className="ctl px-2" aria-label="Recolher painel" onClick={() => set({ sidebar: false })}><PanelLeft size={16} /></button></Tip>
       </header>
       <div className="px-3 pb-2">

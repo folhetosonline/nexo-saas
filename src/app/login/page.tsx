@@ -1,3 +1,4 @@
+import { NexoWordmark } from '@/components/NexoWordmark';
 import '../globals.css';
 import { sql } from 'drizzle-orm';
 import { db, schema } from '@/db';
@@ -11,7 +12,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="login">
       <section className="l">
-        <div className="brand" style={{ padding: 0, marginBottom: 28 }}>nexo<small>Sales Intelligence · Agro</small></div>
+        <div className="brand nexo-brand" style={{ padding: 0, marginBottom: 28 }}><NexoWordmark width={150} /><small>Sales Intelligence · Agro</small></div>
         <h1>Contexto para cada oportunidade.</h1>
         <p className="muted" style={{ maxWidth: '46ch', fontSize: 16 }}>Sinais de mercado, score Agro-Sense e Consórcio em Ondas na mesma operação comercial.</p>
       </section>

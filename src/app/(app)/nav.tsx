@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { NexoWordmark } from '@/components/NexoWordmark';
 
 const GROUPS: [string, [string, string, string][]][] = [
   ['Operação', [['/visao', '', 'Visão geral'], ['/mapa', 'GEO', 'Mapa de talhões']]],
@@ -13,7 +14,7 @@ export function Nav({ name, org }: { name: string; org: string }) {
   const p = usePathname();
   return (
     <nav className="side" aria-label="Módulos">
-      <div className="brand">nexo<small>Sales Intelligence · Agro</small></div>
+      <a href="/visao" className="brand nexo-brand" aria-label="nexo, ir para a visão geral"><NexoWordmark width={116} /><small>Sales Intelligence · Agro</small></a>
       {GROUPS.map(([g, items]) => (
         <div key={g} style={{ display: 'contents' }}>
           <div className="grp">{g}</div>
