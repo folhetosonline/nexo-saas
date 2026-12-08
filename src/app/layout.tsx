@@ -1,4 +1,3 @@
-import './globals.css';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'NEXO · Sales Intelligence', description: 'Crédito agro, score Agro-Sense e inteligência comercial' };

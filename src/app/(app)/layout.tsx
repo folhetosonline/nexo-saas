@@ -1,3 +1,4 @@
+import '../globals.css';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';

@@ -1,3 +1,4 @@
+import '../globals.css';
 import { sql } from 'drizzle-orm';
 import { db, schema } from '@/db';
 

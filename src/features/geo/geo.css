@@ -1,0 +1,72 @@
+/*
+ * NEXO · Design system do HUD geoespacial
+ * Linear (superfícies cinza profundo, bordas 1px de baixa opacidade, tipografia nítida, atalhos)
+ * + OneSoil (painéis translúcidos sobre o mapa) + FieldView (legendas de gradiente fixas, split)
+ * + Operations Center (timeline inferior, frota e alertas).
+ * Contraste mínimo AA 4.5:1 para texto sobre --surface, pensado para tablet em campo.
+ */
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* Superfícies: nunca preto absoluto */
+  --color-canvas: #0B0C0E;
+  --color-surface: #141518;
+  --color-surface-2: #1B1C20;
+  --color-surface-3: #24262B;
+  --color-hover: rgb(255 255 255 / 0.05);
+  --color-line: rgb(255 255 255 / 0.10);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+
+  /* Texto */
+  --color-fg: #ECEDEF;
+  --color-fg-2: #B4B7BE;
+  --color-fg-3: #8A8F98;
+
+  /* Semântica */
+  --color-accent: #9BE15D;      /* vigor / seleção */
+  --color-accent-ink: #11200A;
+  --color-info: #5AB8F2;
+  --color-warn: #F5B544;
+  --color-danger: #F2665A;
+
+  /* Raios, sombras e movimento */
+  --radius-hud: 12px;
+  --radius-ctl: 8px;
+  --shadow-hud: 0 8px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.08);
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+}
+
+@layer base {
+  html, body { height: 100%; background: var(--color-canvas); color: var(--color-fg); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  body { margin: 0; overflow: hidden; font-size: 14px; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  button { cursor: pointer; }
+}
+
+@layer components {
+  /* Painel flutuante translúcido (OneSoil) com borda Linear */
+  .hud { background: color-mix(in srgb, var(--color-surface) 82%, transparent); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid var(--color-line); border-radius: var(--radius-hud); box-shadow: var(--shadow-hud); }
+  .kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; border: 1px solid var(--color-line-strong); background: var(--color-surface-2); color: var(--color-fg-2); font-size: 11px; font-weight: 500; line-height: 1; }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: var(--radius-ctl); color: var(--color-fg-2); font-size: 13px; transition: background .12s var(--ease-snap), color .12s; }
+  .ctl:hover { background: var(--color-hover); color: var(--color-fg); }
+  .ctl[aria-pressed="true"], .ctl[data-active="true"] { background: var(--color-surface-3); color: var(--color-fg); box-shadow: inset 0 0 0 1px var(--color-line-strong); }
+  .num { font-variant-numeric: tabular-nums; }
+}
+
+/* Mapa */
+.maplibregl-canvas:focus { outline: none; }
+.maplibregl-ctrl-attrib { background: rgb(20 21 24 / .7) !important; color: var(--color-fg-3) !important; font-size: 10px; }
+.maplibregl-ctrl-bottom-right { margin-bottom: 84px; }
+.maplibregl-ctrl-attrib a { color: var(--color-fg-2) !important; }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; animation-duration: 0s !important; } }
+
+/* Inspetor desliza da direita */
+@keyframes geo-slide-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.geo-slide { animation: geo-slide-in .18s var(--ease-snap); }

@@ -1,0 +1,45 @@
+'use client';
+import { memo } from 'react';
+import { Satellite, Wheat, Mountain, Truck, Columns2, Box } from 'lucide-react';
+import { set, setLeft, useStore, type LayerId } from '../store';
+import type { IndexId } from '../lib/data';
+import { Tip } from './ui';
+
+export const LAYERS: { id: LayerId; key: string; label: string; icon: typeof Satellite }[] = [
+  { id: 'satelite', key: '1', label: 'Satélite', icon: Satellite },
+  { id: 'colheita', key: '2', label: 'Colheita', icon: Wheat },
+  { id: 'relevo', key: '3', label: 'Relevo', icon: Mountain },
+  { id: 'logistica', key: '4', label: 'Logística', icon: Truck },
+];
+export const INDEXES: { id: IndexId; label: string }[] = [{ id: 'ndvi', label: 'NDVI' }, { id: 'ndre', label: 'NDRE' }, { id: 'umidade', label: 'Umidade' }];
+export const YEARS = [{ y: 2025, label: '25/26' }, { y: 2024, label: '24/25' }, { y: 2023, label: '23/24' }];
+
+/** Dock de camadas: atalhos 1–4, sub-opções contextuais da camada, Split e 3D. */
+export const LayerDock = memo(function LayerDock({ compact = false }: { compact?: boolean }) {
+  const left = useStore((s) => s.left), split = useStore((s) => s.split), terrain = useStore((s) => s.terrain);
+  return (
+    <div className="hud pointer-events-auto flex items-center gap-1 p-1" role="toolbar" aria-label="Camadas do mapa">
+      {LAYERS.map((l) => (
+        <Tip key={l.id} label={l.label} keys={[l.key]}>
+          <button className="ctl" aria-label={l.label} aria-pressed={left.layer === l.id} onClick={() => setLeft({ layer: l.id })}>
+            <l.icon size={15} />{compact ? <span className="num text-2xs text-fg-3">{l.key}</span> : <><span>{l.label}</span><span className="kbd">{l.key}</span></>}
+          </button>
+        </Tip>
+      ))}
+      {(left.layer === 'satelite' || left.layer === 'colheita') && <span className="mx-1 h-5 w-px bg-line" aria-hidden />}
+      {left.layer === 'satelite' && INDEXES.map((i) => (
+        <button key={i.id} className="ctl h-7 px-2 text-xs" aria-pressed={left.index === i.id} onClick={() => setLeft({ index: i.id })}>{i.label}</button>
+      ))}
+      {left.layer === 'colheita' && YEARS.map((y) => (
+        <button key={y.y} className="ctl num h-7 px-2 text-xs" aria-pressed={left.yieldYear === y.y} onClick={() => setLeft({ yieldYear: y.y })}>{y.label}</button>
+      ))}
+      <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+      <Tip label="Comparar lado a lado" keys={['S']}>
+        <button className="ctl" aria-pressed={split} onClick={() => set({ split: !split })}><Columns2 size={15} />{!compact && <span>Split</span>}</button>
+      </Tip>
+      <Tip label="Terreno 3D" keys={['T']}>
+        <button className="ctl" aria-pressed={terrain} onClick={() => set({ terrain: !terrain })}><Box size={15} />{!compact && <span>3D</span>}</button>
+      </Tip>
+    </div>
+  );
+});

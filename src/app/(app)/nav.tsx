@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const GROUPS: [string, [string, string, string][]][] = [
-  ['Operação', [['/visao', '', 'Visão geral']]],
+  ['Operação', [['/visao', '', 'Visão geral'], ['/mapa', 'GEO', 'Mapa de talhões']]],
   ['Sales Intelligence', [['/contatos', 'SYS/01', 'Contatos e contas'], ['/pipeline', 'SYS/03', 'Pipeline'], ['/listening', 'SYS/04', 'Social Listening'], ['/reunioes', 'SYS/06', 'Cadências e reuniões']]],
   ['Crédito agro', [['/consorcio', 'M1', 'Consórcio em Ondas'], ['/agro-sense', 'M2', 'Agro-Sense Score']]],
   ['Plataforma', [['/integracoes', 'API', 'Integrações e webhooks'], ['/configuracoes', '', 'Configurações']]],
@@ -18,7 +18,9 @@ export function Nav({ name, org }: { name: string; org: string }) {
         <div key={g} style={{ display: 'contents' }}>
           <div className="grp">{g}</div>
           {items.map(([href, code, label]) => (
-            <Link key={href} href={href} className={p.startsWith(href) ? 'on' : ''}><code>{code}</code>{label}</Link>
+            href === '/mapa'
+              ? <a key={href} href={href}><code>{code}</code>{label}</a> /* recarga completa: o mapa usa outra folha de estilo */
+              : <Link key={href} href={href} className={p.startsWith(href) ? 'on' : ''}><code>{code}</code>{label}</Link>
           ))}
         </div>
       ))}
