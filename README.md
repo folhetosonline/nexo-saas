@@ -43,3 +43,10 @@ Assinatura: `sha256=HMAC_SHA256(segredo, "{X-Nexo-Timestamp}.{corpo}")`.
 - Índices regionais de inadimplência usam a série nacional do BCB até importarmos o SCR.data por UF.
 - O endpoint `/cities` do ComexStat e o filtro do SICOR seguem a documentação pública; validar no primeiro deploy (meu ambiente de build não alcança esses hosts).
 - Layout segue a estrutura do NEXO Revenue (módulos SYS/01–07, tema escuro); cores e fontes estão em `src/app/globals.css` para trocar pela identidade final.
+
+## Deploy na Vercel
+1. Importe o repositório em vercel.com/new (framework Next.js detectado).
+2. Em Storage, adicione **Neon Postgres** (ou Supabase) ao projeto: a variável `DATABASE_URL` é criada sozinha.
+3. Em Settings > Environment Variables, crie `SESSION_SECRET`, `CRON_SECRET` e `ENCRYPTION_KEY` (cada uma com `openssl rand -base64 32`) e `APP_URL` com a URL do projeto.
+4. Faça o deploy. O script `vercel-build` aplica as migrações, cadastra os municípios-foco e gera o build.
+5. Abra `/login`, crie o workspace e, se quiser dados de exemplo, rode `DATABASE_URL=... npm run db:seed -- --demo` localmente.

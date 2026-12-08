@@ -11,7 +11,8 @@
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.mts",
-    "db:seed": "tsx scripts/seed.mts"
+    "db:seed": "tsx scripts/seed.mts",
+    "vercel-build": "tsx scripts/migrate.mts && tsx scripts/seed.mts && next build"
   },
   "dependencies": {
     "@radix-ui/react-tooltip": "^1.4.4",
