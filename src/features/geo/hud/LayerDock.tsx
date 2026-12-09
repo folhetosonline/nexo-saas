@@ -1,6 +1,7 @@
 'use client';
 import { memo } from 'react';
-import { Satellite, Wheat, Mountain, Truck, Columns2, Box } from 'lucide-react';
+import { Satellite, Wheat, Mountain, Truck, Columns2, Box, Presentation } from 'lucide-react';
+import { startTour } from './Tour';
 import { set, setLeft, useStore, type LayerId } from '../store';
 import type { IndexId } from '../lib/data';
 import { Tip } from './ui';
@@ -36,6 +37,9 @@ export const LayerDock = memo(function LayerDock({ compact = false }: { compact?
       <span className="mx-1 h-5 w-px bg-line" aria-hidden />
       <Tip label="Comparar lado a lado" keys={['S']}>
         <button className="ctl" aria-pressed={split} onClick={() => set({ split: !split })}><Columns2 size={15} />{!compact && <span>Split</span>}</button>
+      </Tip>
+      <Tip label="Apresentação guiada" keys={['P']}>
+        <button className="ctl ml-1 bg-accent font-medium text-accent-ink hover:bg-accent hover:text-accent-ink" onClick={startTour}><Presentation size={15} />{!compact && <span>Apresentar</span>}</button>
       </Tip>
       <Tip label="Terreno 3D" keys={['T']}>
         <button className="ctl" aria-pressed={terrain} onClick={() => set({ terrain: !terrain })}><Box size={15} />{!compact && <span>3D</span>}</button>

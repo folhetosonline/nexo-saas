@@ -68,7 +68,7 @@ export function SplitDivider() {
   </>);
 }
 
-const SHORTCUTS: [string[], string][] = [[['1'], 'Satélite / NDVI'], [['2'], 'Colheita / produtividade'], [['3'], 'Relevo'], [['4'], 'Logística & frota'], [['⌘', 'K'], 'Paleta de comandos'], [['['], 'Painel de talhões'], [['S'], 'Comparação lado a lado'], [['T'], 'Terreno 3D'], [['←', '→'], 'Data / hora anterior e próxima'], [['espaço'], 'Reproduzir / pausar'], [['N'], 'Norte para cima'], [['+', '−'], 'Zoom'], [['esc'], 'Fechar / limpar seleção']];
+const SHORTCUTS: [string[], string][] = [[['1'], 'Satélite / NDVI'], [['2'], 'Colheita / produtividade'], [['3'], 'Relevo'], [['4'], 'Logística & frota'], [['⌘', 'K'], 'Paleta de comandos'], [['['], 'Painel de talhões'], [['S'], 'Comparação lado a lado'], [['T'], 'Terreno 3D'], [['←', '→'], 'Data / hora anterior e próxima'], [['espaço'], 'Reproduzir / pausar'], [['N'], 'Norte para cima'], [['+', '−'], 'Zoom'], [['P'], 'Apresentação guiada (← → cenas, espaço pausa)'], [['esc'], 'Fechar / limpar seleção']];
 export function HelpOverlay() {
   const open = useStore((s) => s.help);
   if (!open) return null;

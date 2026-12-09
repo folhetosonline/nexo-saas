@@ -9,6 +9,7 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Superfícies: nunca preto absoluto */
   --color-canvas: #0B0C0E;
@@ -63,10 +64,25 @@
 /* Mapa */
 .maplibregl-canvas:focus { outline: none; }
 .maplibregl-ctrl-attrib { background: rgb(20 21 24 / .7) !important; color: var(--color-fg-3) !important; font-size: 10px; }
-.maplibregl-ctrl-bottom-right { margin-bottom: 84px; }
+.maplibregl-ctrl-bottom-right { margin-bottom: 112px; }
 .maplibregl-ctrl-attrib a { color: var(--color-fg-2) !important; }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; animation-duration: 0s !important; } }
 
 /* Inspetor desliza da direita */
 @keyframes geo-slide-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .geo-slide { animation: geo-slide-in .18s var(--ease-snap); }
+
+/* ---------- Modo centro de comando ---------- */
+.geo-ping { position: relative; width: 18px; height: 18px; pointer-events: none; }
+.geo-ping::before, .geo-ping::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid var(--color-warn); animation: geo-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
+.geo-ping::after { animation-delay: .8s; }
+.geo-ping[data-level="danger"]::before, .geo-ping[data-level="danger"]::after { border-color: var(--color-danger); }
+@keyframes geo-ping { from { transform: scale(1); opacity: .9; } to { transform: scale(4.2); opacity: 0; } }
+.geo-corner { position: absolute; width: 22px; height: 22px; border-color: rgb(155 225 93 / .55); pointer-events: none; }
+.geo-blink { animation: geo-blink 1.4s steps(2, start) infinite; }
+@keyframes geo-blink { to { visibility: hidden; } }
+.geo-vignette { background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .38) 100%); }
+.geo-progress { animation: geo-progress linear forwards; transform-origin: left; }
+@keyframes geo-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes geo-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.geo-rise { animation: geo-rise .35s var(--ease-snap) both; }

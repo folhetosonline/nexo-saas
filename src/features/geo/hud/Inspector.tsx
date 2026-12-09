@@ -20,7 +20,7 @@ export const Inspector = memo(function Inspector() {
   const title = sel.type === 'field' ? fieldById(sel.id)?.name : sel.type === 'machine' ? MACHINES.find((m) => m.id === sel.id)?.name : sel.type === 'route' ? ROUTES.find((r) => r.id === sel.id)?.name : POIS.find((p) => p.id === sel.id)?.name;
   const kind = { field: 'Talhão', machine: 'Máquina', route: 'Rota', poi: 'Ponto logístico' }[sel.type];
   return (
-    <aside key={sel.type + sel.id} className="hud geo-slide pointer-events-auto absolute bottom-3 right-3 top-3 z-20 flex w-[380px] flex-col overflow-hidden" aria-label={`Inspetor: ${title}`}>
+    <aside key={sel.type + sel.id} className="hud geo-slide pointer-events-auto absolute bottom-[40px] right-3 top-3 z-20 flex w-[380px] flex-col overflow-hidden" aria-label={`Inspetor: ${title}`}>
       <header className="flex items-start gap-2 px-4 pb-3 pt-3.5">
         <div className="min-w-0 flex-1"><div className="text-2xs uppercase tracking-wide text-fg-3">{kind}</div><h2 className="truncate text-base font-semibold">{title}</h2></div>
         <button className="ctl px-2" aria-label="Fechar inspetor (Esc)" onClick={() => set({ selection: null })}><X size={16} /></button>

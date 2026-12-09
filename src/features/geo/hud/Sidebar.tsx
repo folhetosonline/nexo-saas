@@ -33,7 +33,7 @@ export const Sidebar = memo(function Sidebar() {
   );
 
   return (
-    <aside className="hud absolute bottom-3 left-3 top-3 z-20 flex w-[300px] flex-col overflow-hidden" aria-label="Fazendas, safras e talhões">
+    <aside className="hud absolute bottom-[40px] left-3 top-3 z-20 flex w-[300px] flex-col overflow-hidden" aria-label="Fazendas, safras e talhões">
       <header className="flex items-center gap-2 px-3 pb-2 pt-3">
         <a href="/visao" className="nexo-brand min-w-0 flex-1 rounded-md" aria-label="nexo, voltar para a visão geral"><NexoWordmark width={84} color="#e3f8f1" /><div className="mt-1.5 text-2xs text-fg-3">Agro Intelligence · Talhões</div></a>
         <Tip label="Recolher" keys={['[']}><button className="ctl px-2" aria-label="Recolher painel" onClick={() => set({ sidebar: false })}><PanelLeft size={16} /></button></Tip>

@@ -1,6 +1,7 @@
 /** Estado global do HUD num store externo: cada painel assina só a fatia que usa, e o mapa nunca re-renderiza por React. */
 import { useSyncExternalStore } from 'react';
-import { SAT_DATES, type IndexId } from './lib/data';
+import { SAT_DATES, lastClear, type IndexId } from './lib/data';
+export { lastClear };
 import { T0 } from './lib/sim';
 
 export type LayerId = 'satelite' | 'colheita' | 'relevo' | 'logistica';
@@ -12,10 +13,9 @@ export type State = {
   dateIdx: number; time: number; playing: boolean;
   sidebar: boolean; palette: boolean; help: boolean; terrain: boolean;
   selection: Selection; farmId: string; safraId: string; query: string;
+  cursor: [number, number] | null; tour: number | null; tourAuto: boolean; source: string | null;
 };
 
-/** Abre na imagem mais recente com menos de 25% de nuvens, como FieldView/OneSoil. */
-const lastClear = () => { for (let i = SAT_DATES.length - 1; i >= 0; i--) if (SAT_DATES[i].cloud < 25) return i; return SAT_DATES.length - 1; };
 
 let state: State = {
   left: { layer: 'satelite', index: 'ndvi', yieldYear: 2025 },
@@ -24,6 +24,7 @@ let state: State = {
   dateIdx: lastClear(), time: 10 * 60 + 40, playing: false,
   sidebar: true, palette: false, help: false, terrain: false,
   selection: null, farmId: 'aurora', safraId: '2026-27', query: '',
+  cursor: null, tour: null, tourAuto: true, source: null,
 };
 const subs = new Set<() => void>();
 

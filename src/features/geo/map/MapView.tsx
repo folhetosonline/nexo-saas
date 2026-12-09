@@ -21,6 +21,22 @@ export function flyTo(center: [number, number], zoom = 14.5) { maps.get('left')?
 export function zoomBy(d: number) { const m = maps.get('left'); m?.easeTo({ zoom: m.getZoom() + d, duration: 200 }); }
 export function resetNorth() { maps.get('left')?.easeTo({ bearing: 0, pitch: getState().terrain ? 60 : 0, duration: 300 }); }
 
+/** Câmera cinematográfica (tour e paleta). */
+export function camera(o: { center?: [number, number]; zoom?: number; pitch?: number; bearing?: number; duration?: number }) {
+  maps.get('left')?.flyTo({ ...o, duration: o.duration ?? 1800, essential: true });
+}
+let orbitRaf = 0;
+/** Giro lento em torno do centro (cena 3D do tour). Para ao primeiro toque do usuário. */
+export function orbit(on: boolean) {
+  cancelAnimationFrame(orbitRaf);
+  const m = maps.get('left');
+  if (!on || !m) return;
+  const tick = () => { m.setBearing(m.getBearing() + 0.07); orbitRaf = requestAnimationFrame(tick); };
+  orbitRaf = requestAnimationFrame(tick);
+}
+/** Caminhões na fila da moega num dado minuto. */
+export const queueAt = (t: number) => { const sim = getSim(), k = Math.max(0, t - T0); return MACHINES.filter((x) => sim.frames[x.id][k]?.status === 'na fila').length; };
+
 const BASE_URL = process.env.NEXT_PUBLIC_BASEMAP_URL; // ex.: tiles de satélite reais em produção
 
 const fc = <G,>(features: G[]) => ({ type: 'FeatureCollection' as const, features });
@@ -145,6 +161,20 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
       const type = f.layer.id === 'machines' ? 'machine' : f.layer.id === 'routes' ? 'route' : f.layer.id === 'pois' ? 'poi' : 'field';
       set({ selection: { type, id: String(f.properties.id) } });
     });
+    // sonda do cursor (telemetria no rodapé), no máximo 1 atualização por quadro
+    let probeRaf = 0;
+    if (side === 'left') {
+      m.on('mousemove', (e) => { cancelAnimationFrame(probeRaf); probeRaf = requestAnimationFrame(() => set({ cursor: [e.lngLat.lng, e.lngLat.lat] })); });
+      m.on('mouseout', () => { cancelAnimationFrame(probeRaf); set({ cursor: null }); });
+      m.on('mousedown', () => orbit(false));
+      m.on('touchstart', () => orbit(false));
+    }
+    // alerta pulsante na moega quando há fila (modo Logística)
+    const pingEl = document.createElement('div');
+    pingEl.className = 'geo-ping'; pingEl.setAttribute('aria-hidden', 'true');
+    const ping = new maplibregl.Marker({ element: pingEl }).setLngLat(POIS[0].at).addTo(m);
+    const updatePing = () => { const s = getState(), v = side === 'left' ? s.left : s.right, q = queueAt(s.time); pingEl.style.display = v.layer === 'logistica' && q >= 2 ? '' : 'none'; pingEl.dataset.level = q >= 3 ? 'danger' : 'warn'; };
+    updatePing();
     let hovered: number | null = null;
     m.on('mousemove', 'fields-fill', (e) => {
       const id = e.features?.[0]?.id as number | undefined;
@@ -168,6 +198,7 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
       if (!prev) return;
       if (prev.v !== v || prev.s.dateIdx !== s.dateIdx) applyView(m, v, s, prev);
       if (prev.s.time !== s.time) (m.getSource('machines') as GeoJSONSource).setData(machinesGeo(getSim(), s.time));
+      if (prev.s.time !== s.time || prev.v.layer !== v.layer) updatePing();
       if (prev.s.selection !== s.selection) applySelection(m, s.selection, hold);
       if (prev.s.terrain !== s.terrain) {
         if (s.terrain) { m.setTerrain({ source: 'dem', exaggeration: 4 }); if (side === 'left') m.easeTo({ pitch: 62, bearing: -20, duration: 600 }); }
@@ -179,7 +210,7 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
       }
       prev = { v, s };
     });
-    return () => { unsub(); markers.forEach((x) => x.remove()); maps.delete(side); m.remove(); };
+    return () => { unsub(); cancelAnimationFrame(probeRaf); if (side === 'left') orbit(false); ping.remove(); markers.forEach((x) => x.remove()); maps.delete(side); m.remove(); };
   }, [side]);
   // posição inline: o CSS do MapLibre (.maplibregl-map{position:relative}) vence utilitários em @layer
   return <div ref={el} style={{ position: "absolute", inset: 0 }} aria-label={side === 'left' ? 'Mapa principal' : 'Mapa de comparação'} role="region" />;

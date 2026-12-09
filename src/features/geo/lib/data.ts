@@ -61,6 +61,9 @@ export const SAT_DATES: SatDate[] = (() => {
   return out;
 })();
 
+/** Imagem mais recente com menos de 25% de nuvens (abre o mapa e alimenta o NDVI do score). */
+export const lastClear = () => { for (let i = SAT_DATES.length - 1; i >= 0; i--) if (SAT_DATES[i].cloud < 25) return i; return SAT_DATES.length - 1; };
+
 const dayOf = (iso: string) => Math.round(Date.parse(iso + 'T00:00:00Z') / 864e5);
 
 /* ---------- Campos raster (usados pelos tiles e pelo inspetor) ---------- */
@@ -117,3 +120,13 @@ export const POIS = [
   { id: 'arm-aurora', kind: 'armazem', name: 'Armazém Santa Aurora', at: [-55.7165, -12.5075] as LngLat, capacityPerHour: 4, farmId: 'aurora' },
   { id: 'coop-sorriso', kind: 'terminal', name: 'Terminal da cooperativa · Sorriso', at: [-55.668, -12.548] as LngLat, capacityPerHour: 12, farmId: 'aurora' },
 ];
+
+/* ---------- Ponte mapa → CRM: os números que o SaaS usa vêm daqui ---------- */
+export const farmArea = (farmId: string) => FIELDS.filter((f) => f.farmId === farmId).reduce((s, f) => s + f.ha, 0);
+/** NDVI médio da fazenda (ponderado por área) na última imagem limpa. */
+export function farmNdvi(farmId: string) {
+  const d = SAT_DATES[lastClear()].date, fs = FIELDS.filter((f) => f.farmId === farmId);
+  return fs.reduce((s, f) => s + sampleField(f, (x, y) => ndvi(x, y, d), 12).mean * f.ha, 0) / farmArea(farmId);
+}
+/** "NDVI hist. (0–100)" da conta no CRM: NDVI 0,20 → 0 e 0,85 → 100. */
+export const farmNdviScore = (farmId: string) => Math.round(Math.max(0, Math.min(1, (farmNdvi(farmId) - 0.2) / 0.65)) * 100);
