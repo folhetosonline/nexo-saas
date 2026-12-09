@@ -1,0 +1,31 @@
+import type { Passo } from './canais';
+
+/** Réguas prontas. Textos usam {{variáveis}} preenchidas por contato. */
+export const REGUAS: { id: string; nome: string; descricao: string; publico: 'produtor' | 'instituicao' | ''; passos: Passo[] }[] = [
+  {
+    id: 'produtor-omni', nome: 'Produtor · Consórcio em Ondas (omnicanal)', publico: 'produtor',
+    descricao: 'Abre no WhatsApp com quem deu opt-in, reforça por RCS e e-mail, aquece no LinkedIn e fecha com o agente.',
+    passos: [
+      { id: 'p1', dia: 0, canal: 'whatsapp', condicao: 'todos', texto: 'Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO. Ajudamos produtores de {{municipio}} a trocar máquina e armazenar sem hipotecar a fazenda, com consórcio em ondas. Posso te mandar uma simulação para {{area}} de {{cultura}}?', botoes: 'Quero a simulação\nAgora não' },
+      { id: 'p2', dia: 1, canal: 'rcs', condicao: 'sem_resposta', titulo: 'Colheitadeira sem hipoteca da fazenda', texto: '{{primeiro_nome}}, uma carta de R$ 1 milhão em 100 meses, sem juros compostos. Uma onda por safra: a parcela não empilha. Toque para ver a simulação da {{empresa}}.', botoes: 'Ver simulação\nFalar com consultor\nNão tenho interesse' },
+      { id: 'p3', dia: 3, canal: 'email', condicao: 'sem_resposta', assunto: '{{empresa}}: quanto da margem vai para máquina?', texto: 'Olá, {{primeiro_nome}},\n\nFizemos a conta para {{area}} em {{municipio}}: com o consórcio em ondas, o esforço anual cai para poucos hectares de margem, sem juros compostos e sem dar a fazenda em garantia.\n\nSe fizer sentido, respondo com a simulação completa para a {{empresa}}.\n\n{{vendedor}}\nNEXO\n\nSe não quiser receber estes e-mails, é só clicar em descadastrar abaixo.' },
+      { id: 'p4', dia: 4, canal: 'li_comentario', condicao: 'todos', texto: 'Ótimo ponto sobre a safra em {{municipio}}, {{primeiro_nome}}. A janela de plantio deste ano está exigindo muito planejamento de máquinas.' },
+      { id: 'p5', dia: 6, canal: 'li_convite', condicao: 'nao_conectado', texto: '{{primeiro_nome}}, acompanho a {{cultura}} em {{municipio}} e trabalho com crédito para produtor sem hipoteca da fazenda. Vamos nos conectar?' },
+      { id: 'p6', dia: 10, canal: 'li_messenger', condicao: 'conectado', texto: 'Obrigado por aceitar, {{primeiro_nome}}! Montei uma simulação de consórcio em ondas para {{area}}. Posso te mandar por aqui ou prefere WhatsApp?' },
+      { id: 'p7', dia: 14, canal: 'li_inmail', condicao: 'nao_conectado', assunto: '{{empresa}}: máquina nova sem hipotecar a fazenda', texto: '{{primeiro_nome}}, tentei contato por outros canais. Em uma frase: consórcio em ondas, uma carta por safra, sem juros compostos. Se fizer sentido, 20 minutos esta semana?' },
+    ],
+  },
+  {
+    id: 'instituicao-li', nome: 'Instituição · Agro-Sense (LinkedIn primeiro)', publico: 'instituicao',
+    descricao: 'Post com o estudo regional, comentário e convite para quem decide crédito, InMail para quem não aceitar e e-mail com o estudo.',
+    passos: [
+      { id: 'i1', dia: 0, canal: 'li_post', condicao: 'todos', texto: 'Onde está o risco da carteira rural em 2027? Cruzamos satélite (NDVI), clima, endividamento e processos de 11 municípios do Centro-Oeste e do Matopiba. O resultado: inadimplência e vigor da lavoura andam juntos 6 meses antes do balanço. Estudo completo nos comentários. #agro #credito' },
+      { id: 'i2', dia: 1, canal: 'li_comentario', condicao: 'todos', texto: '{{primeiro_nome}}, ótima análise. Temos visto o mesmo em {{municipio}}: o satélite antecipa o que o balanço só mostra meses depois.' },
+      { id: 'i3', dia: 2, canal: 'li_convite', condicao: 'nao_conectado', texto: '{{primeiro_nome}}, publiquei um estudo sobre risco da carteira rural por município, com satélite e dados do BCB. Acho que conversa com o trabalho da {{empresa}}. Vamos nos conectar?' },
+      { id: 'i4', dia: 6, canal: 'li_messenger', condicao: 'conectado', texto: 'Obrigado pela conexão, {{primeiro_nome}}. Posso te mandar o recorte do estudo para os municípios onde a {{empresa}} tem mais exposição?' },
+      { id: 'i5', dia: 8, canal: 'li_inmail', condicao: 'nao_conectado', assunto: 'Score de risco por município para a {{empresa}}', texto: '{{primeiro_nome}}, fizemos o Agro-Sense para a região de {{municipio}}: satélite, clima, endividamento e jurídico num score que sai por API. Faz sentido uma demonstração de 20 minutos?' },
+      { id: 'i6', dia: 10, canal: 'email', condicao: 'sem_resposta', assunto: 'Estudo Agro-Sense · {{municipio}}', texto: 'Olá, {{primeiro_nome}},\n\nSegue o estudo regional com os indicadores de {{municipio}}/{{uf}} e a metodologia do score.\n\nSe quiser, mostro em 20 minutos como ele entra na política de crédito da {{empresa}}.\n\n{{vendedor}} · NEXO\n\nPara não receber mais, use o link de descadastro abaixo.' },
+    ],
+  },
+  { id: 'vazia', nome: 'Régua em branco', publico: '', descricao: 'Comece do zero.', passos: [] },
+];

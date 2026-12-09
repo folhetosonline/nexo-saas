@@ -1,0 +1,114 @@
+/**
+ * Canais do Broadcast e seus limites (dez/2026). Nada aqui envia mensagem: é a regra que a simulação e o editor seguem.
+ * Fontes: LinkedIn Help (convite 300, InMail 200/1.900, post 3.000, comentário 1.250, mensagem 8.000);
+ * Meta WhatsApp Business Platform (template 1.024, texto livre 4.096 só na janela de 24 h);
+ * Google RCS Business Messaging (texto 3.072, card título 200 e descrição 2.000, até 4 sugestões de 25).
+ */
+export type CanalId = 'email' | 'whatsapp' | 'rcs' | 'li_post' | 'li_comentario' | 'li_messenger' | 'li_inmail' | 'li_convite';
+
+export type Campo = { id: 'assunto' | 'texto' | 'titulo' | 'botoes'; rotulo: string; max: number; recomendado?: number; obrigatorio?: boolean };
+export type Canal = {
+  id: CanalId; nome: string; curto: string; cor: string; grupo: 'Mensageria' | 'E-mail' | 'LinkedIn';
+  campos: Campo[]; umParaMuitos?: boolean; requisito: string; regra: string;
+  /** Premissas de funil por envio elegível (fração). */
+  taxas: { entrega: number; abertura: number; resposta: number; positiva: number; optout: number };
+};
+
+export const CANAIS: Record<CanalId, Canal> = {
+  email: {
+    id: 'email', nome: 'E-mail', curto: 'E-mail', cor: '#E0B04E', grupo: 'E-mail',
+    campos: [{ id: 'assunto', rotulo: 'Assunto', max: 150, recomendado: 60, obrigatorio: true }, { id: 'texto', rotulo: 'Corpo', max: 5000, recomendado: 1200, obrigatorio: true }],
+    requisito: 'contato com e-mail', regra: 'Toda mensagem leva link de descadastro (LGPD); bounce e opt-out saem da régua.',
+    taxas: { entrega: 0.95, abertura: 0.42, resposta: 0.06, positiva: 0.45, optout: 0.012 },
+  },
+  whatsapp: {
+    id: 'whatsapp', nome: 'WhatsApp Business API · agente', curto: 'WhatsApp', cor: '#25D366', grupo: 'Mensageria',
+    campos: [{ id: 'texto', rotulo: 'Template (abre a conversa)', max: 1024, obrigatorio: true }, { id: 'botoes', rotulo: 'Botões de resposta rápida (um por linha)', max: 3 }],
+    requisito: 'telefone com opt-in registrado', regra: 'Fora da janela de 24 h só sai template aprovado pela Meta. Quando o contato responde, o agente conversa em texto livre (até 4.096) e passa para um humano se pedirem.',
+    taxas: { entrega: 0.97, abertura: 0.88, resposta: 0.24, positiva: 0.55, optout: 0.02 },
+  },
+  rcs: {
+    id: 'rcs', nome: 'RCS · mensagem rica', curto: 'RCS', cor: '#4C8BF5', grupo: 'Mensageria',
+    campos: [{ id: 'titulo', rotulo: 'Título do card', max: 200, obrigatorio: true }, { id: 'texto', rotulo: 'Descrição do card', max: 2000, obrigatorio: true }, { id: 'botoes', rotulo: 'Sugestões (até 4, 25 caracteres cada)', max: 4 }],
+    requisito: 'celular com RCS ativo (Android/Google Messages; iOS 18+)', regra: 'Remetente verificado com logo. Sem RCS no aparelho, cai para SMS de 160 caracteres.',
+    taxas: { entrega: 0.93, abertura: 0.74, resposta: 0.11, positiva: 0.5, optout: 0.015 },
+  },
+  li_post: {
+    id: 'li_post', nome: 'LinkedIn · post', curto: 'Post', cor: '#0A66C2', grupo: 'LinkedIn', umParaMuitos: true,
+    campos: [{ id: 'texto', rotulo: 'Texto do post', max: 3000, recomendado: 1300, obrigatorio: true }],
+    requisito: 'perfil da empresa ou do vendedor', regra: 'Um post para todos: alcança as conexões do público; quem reage ou comenta vira sinal para o próximo passo.',
+    taxas: { entrega: 1, abertura: 0.32, resposta: 0.03, positiva: 0.6, optout: 0 },
+  },
+  li_comentario: {
+    id: 'li_comentario', nome: 'LinkedIn · comentário', curto: 'Comentário', cor: '#0A66C2', grupo: 'LinkedIn',
+    campos: [{ id: 'texto', rotulo: 'Comentário no post mais recente do contato', max: 1250, recomendado: 300, obrigatorio: true }],
+    requisito: 'perfil no LinkedIn com post recente', regra: 'Aquece antes do convite: comentário útil, sem venda.',
+    taxas: { entrega: 1, abertura: 0.6, resposta: 0.12, positiva: 0.7, optout: 0 },
+  },
+  li_convite: {
+    id: 'li_convite', nome: 'LinkedIn · convite com nota', curto: 'Convite', cor: '#0A66C2', grupo: 'LinkedIn',
+    campos: [{ id: 'texto', rotulo: 'Nota do convite', max: 300, obrigatorio: true }],
+    requisito: 'perfil no LinkedIn, ainda não conectado', regra: 'Máximo de 300 caracteres. Limite prudente de 100 convites por semana por perfil.',
+    taxas: { entrega: 1, abertura: 0.8, resposta: 0.08, positiva: 0.6, optout: 0 },
+  },
+  li_messenger: {
+    id: 'li_messenger', nome: 'LinkedIn · mensagem (Messenger)', curto: 'Messenger', cor: '#0A66C2', grupo: 'LinkedIn',
+    campos: [{ id: 'texto', rotulo: 'Mensagem', max: 8000, recomendado: 600, obrigatorio: true }],
+    requisito: 'conexão de 1º grau', regra: 'Só para quem já é conexão (aceitou o convite).',
+    taxas: { entrega: 1, abertura: 0.7, resposta: 0.18, positiva: 0.55, optout: 0.005 },
+  },
+  li_inmail: {
+    id: 'li_inmail', nome: 'LinkedIn · InMail', curto: 'InMail', cor: '#0A66C2', grupo: 'LinkedIn',
+    campos: [{ id: 'assunto', rotulo: 'Assunto', max: 200, obrigatorio: true }, { id: 'texto', rotulo: 'Mensagem', max: 1900, recomendado: 400, obrigatorio: true }],
+    requisito: 'perfil no LinkedIn e crédito de InMail', regra: 'Gasta 1 crédito por envio (premissa: 50 por mês no Sales Navigator); crédito volta se responderem em 90 dias.',
+    taxas: { entrega: 1, abertura: 0.57, resposta: 0.1, positiva: 0.5, optout: 0.004 },
+  },
+};
+export const ORDEM_CANAIS: CanalId[] = ['whatsapp', 'rcs', 'email', 'li_convite', 'li_messenger', 'li_inmail', 'li_comentario', 'li_post'];
+export const LIMITES = { convitesSemana: 100, inmailMes: 50, smsFallback: 160, waLivre: 4096, rcsSugestao: 25 };
+
+export type Contato = {
+  id: string; nome: string; cargo: string | null; empresa: string; contaId: string; tipo: 'produtor' | 'instituicao';
+  municipio: string | null; uf: string | null; cultura: string | null; areaHa: number | null; etapa: string | null;
+  email: string | null; telefone: string | null; whatsappOptIn: boolean; optOut: boolean;
+};
+
+/** Variáveis aceitas nos textos. */
+export const VARIAVEIS = ['nome', 'primeiro_nome', 'empresa', 'cargo', 'municipio', 'uf', 'cultura', 'area', 'vendedor'] as const;
+export function preencher(t: string, c: Contato, vendedor = 'Equipe NEXO') {
+  const v: Record<string, string> = {
+    nome: c.nome, primeiro_nome: c.id.startsWith('conta-') ? (c.tipo === 'produtor' ? 'produtor' : 'equipe') : c.nome.split(' ')[0], empresa: c.empresa.replace(' (exemplo)', ''), cargo: c.cargo ?? 'responsável',
+    municipio: c.municipio ?? 'sua região', uf: c.uf ?? '', cultura: (c.cultura ?? 'lavoura').toLowerCase(),
+    area: c.areaHa ? `${Math.round(c.areaHa).toLocaleString('pt-BR')} ha` : 'sua área', vendedor,
+  };
+  return t.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => v[k] ?? m);
+}
+
+export type Passo = { id: string; dia: number; canal: CanalId; condicao: Condicao; assunto?: string; titulo?: string; texto: string; botoes?: string };
+export type Condicao = 'todos' | 'sem_resposta' | 'abriu_sem_resposta' | 'conectado' | 'nao_conectado';
+export const CONDICOES: Record<Condicao, string> = {
+  todos: 'Todos os ativos', sem_resposta: 'Quem não respondeu', abriu_sem_resposta: 'Abriu e não respondeu', conectado: 'Já conectados no LinkedIn', nao_conectado: 'Ainda não conectados',
+};
+
+/** Erros e avisos do passo, já com as variáveis preenchidas para o contato mais longo do público. */
+export function validar(p: Passo, amostra: Contato[]) {
+  const c = CANAIS[p.canal], erros: string[] = [], avisos: string[] = [];
+  const pior = (t: string) => Math.max(t.length, ...amostra.map((x) => preencher(t, x).length));
+  for (const f of c.campos) {
+    if (f.id === 'botoes') {
+      const bs = (p.botoes ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
+      if (bs.length > f.max) erros.push(`${f.rotulo}: no máximo ${f.max}`);
+      bs.forEach((b) => b.length > (p.canal === 'whatsapp' ? 20 : LIMITES.rcsSugestao) && erros.push(`Botão “${b}” passa de ${p.canal === 'whatsapp' ? 20 : 25} caracteres`));
+      continue;
+    }
+    const t = (f.id === 'assunto' ? p.assunto : f.id === 'titulo' ? p.titulo : p.texto) ?? '';
+    if (f.obrigatorio && !t.trim()) { erros.push(`${f.rotulo} vazio`); continue; }
+    const n = pior(t);
+    if (n > f.max) erros.push(`${f.rotulo}: ${n.toLocaleString('pt-BR')} de ${f.max.toLocaleString('pt-BR')} caracteres (com as variáveis preenchidas)`);
+    else if (f.recomendado && n > f.recomendado) avisos.push(`${f.rotulo} acima do recomendado (${f.recomendado.toLocaleString('pt-BR')})`);
+  }
+  if (p.canal === 'email' && !/descadastr|sair da lista|não quer receber/i.test(p.texto)) avisos.push('Inclua a frase de descadastro (o rodapé já leva o link)');
+  if (p.canal === 'li_messenger' && p.condicao !== 'conectado') avisos.push('Messenger só chega a conexões: a simulação pula quem não está conectado');
+  if (p.canal === 'li_convite' && p.condicao === 'conectado') erros.push('Convite para quem já é conexão não faz sentido');
+  return { erros, avisos };
+}
