@@ -61,6 +61,9 @@ export const SAT_DATES: SatDate[] = (() => {
   return out;
 })();
 
+/** Troca as datas simuladas pelas passagens reais do Sentinel-2 (mesmo array, para quem já o importou). */
+export function setSatDates(list: SatDate[]) { if (list.length) SAT_DATES.splice(0, SAT_DATES.length, ...list); }
+
 /** Imagem mais recente com menos de 25% de nuvens (abre o mapa e alimenta o NDVI do score). */
 export const lastClear = () => { for (let i = SAT_DATES.length - 1; i >= 0; i--) if (SAT_DATES[i].cloud < 25) return i; return SAT_DATES.length - 1; };
 

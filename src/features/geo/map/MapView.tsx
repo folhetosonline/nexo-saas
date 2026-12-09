@@ -49,7 +49,20 @@ function machinesGeo(sim: SimResult, t: number) {
   return fc(MACHINES.map((m, i) => { const f = sim.frames[m.id][k]; return { type: 'Feature' as const, id: i, properties: { id: m.id, kind: m.kind, status: f.status, label: m.id }, geometry: { type: 'Point' as const, coordinates: f.pos } }; }));
 }
 
-const idxTiles = (v: View, date: string) => [`nexo-idx://{z}/{x}/{y}?i=${v.index}&d=${date}`];
+const idxTiles = (v: View, date: string, live = getState().live.sat) => [live ? `/api/sat/tile/${v.index}/${date}/{z}/{x}/{y}` : `nexo-idx://{z}/{x}/{y}?i=${v.index}&d=${date}`];
+/** Fundo: satélite do Google quando ligado, senão URL própria ou a base simulada. */
+function baseSource(google: string | null) {
+  const raster = (tiles: string[], max: number) => ({ type: 'raster' as const, tiles, tileSize: 256, maxzoom: max, minzoom: 9 });
+  if (google) return { ...raster([google], 20), attribution: '<b>Google</b> · Imagens © Google' };
+  return BASE_URL ? { ...raster([BASE_URL], 19), attribution: 'Imagem base' } : { ...raster(['nexo-base://{z}/{x}/{y}'], 16), attribution: 'Base simulada · dados mockados' };
+}
+function swapBase(m: MLMap, google: string | null) {
+  if (!m.getLayer('base')) return;
+  const paint = { 'raster-opacity': 1, 'raster-saturation': google ? -0.15 : -0.25, 'raster-brightness-max': google ? 0.9 : 0.85 };
+  m.removeLayer('base'); m.removeSource('base');
+  m.addSource('base', baseSource(google));
+  m.addLayer({ id: 'base', type: 'raster', source: 'base', paint }, 'hillshade');
+}
 const yieldTiles = (v: View) => [`nexo-yield://{z}/{x}/{y}?y=${v.yieldYear}`];
 
 function style(v: View, s: State): StyleSpecification {
@@ -58,7 +71,7 @@ function style(v: View, s: State): StyleSpecification {
   return {
     version: 8,
     sources: {
-      base: BASE_URL ? { ...raster([BASE_URL], 19), attribution: 'Imagem base' } : { ...raster(['nexo-base://{z}/{x}/{y}'], 16), attribution: 'Base simulada · dados mockados' },
+      base: baseSource(s.live.google),
       idx: raster(idxTiles(v, date)),
       yield: raster(yieldTiles(v)),
       relief: raster(['nexo-relief://{z}/{x}/{y}']),
@@ -107,7 +120,7 @@ function applyView(m: MLMap, v: View, s: State, prev?: { v: View; s: State }) {
   m.setPaintProperty('hillshade', 'hillshade-exaggeration', v.layer === 'relevo' ? 0.6 : 0.2);
   m.setPaintProperty('base', 'raster-saturation', v.layer === 'logistica' ? -0.6 : -0.25);
   const date = SAT_DATES[s.dateIdx].date;
-  if (!prev || prev.v.index !== v.index || prev.s.dateIdx !== s.dateIdx) (m.getSource('idx') as RasterTileSource).setTiles(idxTiles(v, date));
+  if (!prev || prev.v.index !== v.index || prev.s.dateIdx !== s.dateIdx || prev.s.live.sat !== s.live.sat) (m.getSource('idx') as RasterTileSource).setTiles(idxTiles(v, date, s.live.sat));
   if (!prev || prev.v.yieldYear !== v.yieldYear) (m.getSource('yield') as RasterTileSource).setTiles(yieldTiles(v));
 }
 
@@ -196,7 +209,8 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
       if (!m.isStyleLoaded() && !prev) return;
       const s = getState(), v = side === 'left' ? s.left : s.right;
       if (!prev) return;
-      if (prev.v !== v || prev.s.dateIdx !== s.dateIdx) applyView(m, v, s, prev);
+      if (prev.v !== v || prev.s.dateIdx !== s.dateIdx || prev.s.live.sat !== s.live.sat) applyView(m, v, s, prev);
+      if (prev.s.live.google !== s.live.google) { swapBase(m, s.live.google); applyView(m, v, s); }
       if (prev.s.time !== s.time) (m.getSource('machines') as GeoJSONSource).setData(machinesGeo(getSim(), s.time));
       if (prev.s.time !== s.time || prev.v.layer !== v.layer) updatePing();
       if (prev.s.selection !== s.selection) applySelection(m, s.selection, hold);

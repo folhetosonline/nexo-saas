@@ -1,5 +1,5 @@
 'use client';
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { X, Layers, FileDown, MapPin, ExternalLink, Fuel, Gauge, Package } from 'lucide-react';
 import { FARMS, POIS, SAT_DATES, elevation, fieldById, indexFn, productivity, sampleField, type Field } from '../lib/data';
 import { RAMPS, colorAt, type RampId } from '../lib/colormap';
@@ -51,7 +51,7 @@ function Histogram({ vals, ramp }: { vals: number[]; ramp: RampId }) {
 
 function FieldPanel({ id }: { id: string }) {
   const f = fieldById(id)!;
-  const view = useStore((s) => s.left), dateIdx = useStore((s) => s.dateIdx);
+  const view = useStore((s) => s.left), dateIdx = useStore((s) => s.dateIdx), liveSat = useStore((s) => s.live.sat);
   const farm = FARMS.find((x) => x.id === f.farmId)!;
   const date = SAT_DATES[dateIdx].date;
   const dap = Math.round((Date.parse(date) - Date.parse(f.plantedAt)) / 864e5);
@@ -61,7 +61,7 @@ function FieldPanel({ id }: { id: string }) {
       <Stat label="Plantio" value={`${f.plantedAt.slice(8, 10)}/${f.plantedAt.slice(5, 7)}`} sub={dap > 0 ? `${dap} DAP` : 'a plantar'} />
       <Stat label="Cultura" value={<span className="text-sm">{f.crop}</span>} sub={f.variety} />
     </div>
-    {view.layer === 'colheita' ? <YieldSection f={f} year={view.yieldYear} /> : view.layer === 'relevo' ? <ReliefSection f={f} /> : <IndexSection f={f} index={view.index} dateIdx={dateIdx} />}
+    {view.layer === 'colheita' ? <YieldSection f={f} year={view.yieldYear} /> : view.layer === 'relevo' ? <ReliefSection f={f} /> : liveSat ? <LiveIndexSection f={f} index={view.index} dateIdx={dateIdx} /> : <IndexSection f={f} index={view.index} dateIdx={dateIdx} />}
     <Section title="Ações">
       <div className="grid grid-cols-2 gap-1.5">
         {[[Layers, 'Zonas de manejo', 'Zonas de manejo geradas a partir de 3 safras (prévia).'], [FileDown, 'Prescrição ISOXML', 'Prescrição de taxa variável exportada (prévia).'], [MapPin, 'Agendar visita', 'Visita técnica sugerida para os pontos de baixo vigor (prévia).'], [ExternalLink, 'Abrir conta', `Abriria ${farm.nexoAccount} em Contatos.`]].map(([Icon, label, msg]) => {
@@ -69,6 +69,39 @@ function FieldPanel({ id }: { id: string }) {
           return <button key={label as string} className="ctl h-9 justify-start border border-line" onClick={() => toast(msg as string)}><I size={14} />{label as string}</button>;
         })}
       </div>
+      <a className="ctl mt-1.5 h-9 w-full justify-start border border-line" href={`https://www.google.com/maps/@?api=1&map_action=map&center=${f.center[1].toFixed(5)},${f.center[0].toFixed(5)}&zoom=16&basemap=satellite`} target="_blank" rel="noreferrer"><MapPin size={14} />Abrir no Google Maps</a>
+    </Section>
+  </>);
+}
+
+type Ponto = { date: string; mean: number; p10: number | null; p90: number | null; limpo: number };
+/** Valores medidos pelo Sentinel-2 no polígono do talhão, a cada passagem limpa (servidor, 90 dias). */
+function LiveIndexSection({ f, index, dateIdx }: { f: Field; index: 'ndvi' | 'ndre' | 'umidade'; dateIdx: number }) {
+  const [serie, setSerie] = useState<Ponto[] | null>(null), [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true; setSerie(null); setErro(null);
+    fetch(`/api/sat/talhao/${f.id}?i=${index}`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error ?? `erro ${r.status}`); if (vivo) setSerie(j.serie); }).catch((e) => vivo && setErro(e instanceof Error ? e.message : String(e)));
+    return () => { vivo = false; };
+  }, [f.id, index]);
+  const r = RAMPS[index], date = SAT_DATES[dateIdx].date;
+  if (erro) return <Section title={`${r.label} · Sentinel-2 ao vivo`}><p className="text-2xs text-warn">Não foi possível ler o satélite: {erro}</p></Section>;
+  if (!serie) return <Section title={`${r.label} · Sentinel-2 ao vivo`}><div className="h-20 animate-pulse rounded-md bg-surface-2/70" /><p className="mt-1.5 text-2xs text-fg-3">Medindo o talhão nas passagens dos últimos 90 dias…</p></Section>;
+  if (!serie.length) return <Section title={`${r.label} · Sentinel-2 ao vivo`}><p className="text-2xs text-fg-3">Nenhuma passagem sem nuvem sobre este talhão nos últimos 90 dias.</p></Section>;
+  const k = serie.reduce((best, p, i) => (p.date <= date ? i : best), 0), cur = serie[k], ant = serie[Math.max(0, k - 1)];
+  const delta = cur.mean - ant.mean;
+  return (<>
+    <Section title={`${r.label} · ${fmtDate(cur.date)}`} right={<span className="text-2xs text-accent">Sentinel-2 ao vivo · 10–20 m</span>}>
+      <div className="mb-2 grid grid-cols-3 gap-2">
+        <Stat label="Média" value={cur.mean.toFixed(2)} sub={<span style={{ color: colorAt(index, cur.mean) }}>●</span>} />
+        <Stat label="Passagem anterior" value={`${delta >= 0 ? '+' : ''}${delta.toFixed(2)}`} tone={delta < 0 ? 'warn' : 'good'} sub={k > 0 ? fmtDate(ant.date) : '—'} />
+        <Stat label="Área sem nuvem" value={`${Math.round(cur.limpo * 100)}%`} tone={cur.limpo < 0.8 ? 'warn' : undefined} />
+      </div>
+      {cur.p10 != null && cur.p90 != null && <div className="num text-2xs text-fg-3">P10 {cur.p10.toFixed(2)} · P90 {cur.p90.toFixed(2)} · amplitude {(cur.p90 - cur.p10).toFixed(2)}</div>}
+      {cur.date !== date && <p className="mt-1 text-2xs text-fg-3">A data do mapa ({fmtDate(date)}) não tem passagem limpa sobre o talhão; mostrando a anterior mais próxima.</p>}
+    </Section>
+    <Section title="Curva medida" right={<span className="num text-2xs text-fg-3">{serie.length} passagens limpas</span>}>
+      <Spark values={serie.map((p) => p.mean)} mark={k} min={r.min} max={r.max} color={colorAt(index, cur.mean)} h={52} />
+      <p className="mt-1.5 text-2xs leading-relaxed text-fg-3">Média do índice no polígono a cada passagem do Sentinel-2, só com pixels de vegetação ou solo sem nuvem.</p>
     </Section>
   </>);
 }

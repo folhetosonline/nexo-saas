@@ -13,6 +13,7 @@ import { FleetStatus, HelpOverlay, MapControls, SplitDivider } from './hud/Contr
 import { CommandFrame } from './hud/CommandFrame';
 import { SourceModal } from './hud/SourceModal';
 import { Tour, endTour, startTour, stepTour } from './hud/Tour';
+import { connectLive } from './live';
 
 const KEY_LAYER: Record<string, LayerId> = { '1': 'satelite', '2': 'colheita', '3': 'relevo', '4': 'logistica' };
 
@@ -59,6 +60,7 @@ function useShortcuts() {
 
 export function GeoApp() {
   useShortcuts();
+  useEffect(() => { connectLive(); }, []);
   const split = useStore((s) => s.split), splitPos = useStore((s) => s.splitPos), sidebar = useStore((s) => s.sidebar);
   const hasSel = useStore((s) => s.selection !== null), layer = useStore((s) => s.left.layer);
   // Faixa livre entre os painéis laterais: dock, timeline e legendas se acomodam nela.

@@ -22,11 +22,11 @@ function Clock() {
 
 /** Sonda: o que está sob o cursor, no índice da camada ativa. */
 function Probe() {
-  const c = useStore((s) => s.cursor), v = useStore((s) => s.left), dateIdx = useStore((s) => s.dateIdx), time = useStore((s) => s.time);
+  const c = useStore((s) => s.cursor), v = useStore((s) => s.left), dateIdx = useStore((s) => s.dateIdx), time = useStore((s) => s.time), liveSat = useStore((s) => s.live.sat);
   if (!c) return <span className="text-fg-3">MOVA O CURSOR SOBRE O MAPA PARA SONDAR</span>;
   const [lon, lat] = c, f = FIELDS.find((x) => pointInRing(c, x.ring));
   let val = '';
-  if (f && v.layer === 'satelite') val = `${RAMPS[v.index].label.split(' ')[0]} ${indexFn[v.index](lon, lat, SAT_DATES[dateIdx].date).toFixed(2)}`;
+  if (f && v.layer === 'satelite') val = liveSat ? `${RAMPS[v.index].label.split(' ')[0]} AO VIVO · CLIQUE NO TALHÃO PARA MEDIR` : `${RAMPS[v.index].label.split(' ')[0]} ${indexFn[v.index](lon, lat, SAT_DATES[dateIdx].date).toFixed(2)}`;
   if (f && v.layer === 'colheita') val = `PROD ${productivity(lon, lat, v.yieldYear).toFixed(1)} sc/ha`;
   if (v.layer === 'logistica') val = `SIM ${hhmm(time)}`;
   return (
@@ -41,7 +41,7 @@ function Probe() {
 
 /** Moldura de centro de comando: telemetria no rodapé, cantos, retícula e vinheta. Só decoração e leitura; não captura cliques do mapa. */
 export const CommandFrame = memo(function CommandFrame() {
-  const layer = useStore((s) => s.left.layer), tour = useStore((s) => s.tour), dateIdx = useStore((s) => s.dateIdx);
+  const layer = useStore((s) => s.left.layer), tour = useStore((s) => s.tour), dateIdx = useStore((s) => s.dateIdx), live = useStore((s) => s.live);
   const sd = SAT_DATES[dateIdx];
   const layerName = { satelite: 'SATÉLITE', colheita: 'COLHEITA', relevo: 'RELEVO', logistica: 'LOGÍSTICA' }[layer];
   return (<>
@@ -60,6 +60,8 @@ export const CommandFrame = memo(function CommandFrame() {
       <span>NEXO//OPS AGRO</span>
       <span className="hidden lg:inline">CAMADA {layerName}</span>
       <span className="hidden xl:inline">SENTINEL-2 L2A · {sd.date} · NUVENS {sd.cloud}%</span>
+      <span className={live.sat ? 'text-accent' : 'text-fg-3'} title={live.satMotivo}>{live.sat ? '● AO VIVO' : 'SIMULADO'}</span>
+      {live.google && <span className="hidden lg:inline">BASE GOOGLE</span>}
       <span className="min-w-0 flex-1 truncate text-center"><Probe /></span>
       {tour !== null && <span className="rounded-sm bg-accent px-1.5 font-semibold text-accent-ink">MODO APRESENTAÇÃO</span>}
       <Clock />

@@ -14,6 +14,8 @@ export type State = {
   sidebar: boolean; palette: boolean; help: boolean; terrain: boolean;
   selection: Selection; farmId: string; safraId: string; query: string;
   cursor: [number, number] | null; tour: number | null; tourAuto: boolean; source: string | null;
+  /** Fontes reais ligadas: Sentinel-2 ao vivo (tiles e séries pelo servidor) e satélite do Google como fundo. */
+  live: { sat: boolean; google: string | null; satMotivo?: string; atualizado?: string };
 };
 
 
@@ -25,6 +27,7 @@ let state: State = {
   sidebar: true, palette: false, help: false, terrain: false,
   selection: null, farmId: 'aurora', safraId: '2026-27', query: '',
   cursor: null, tour: null, tourAuto: true, source: null,
+  live: { sat: false, google: null },
 };
 const subs = new Set<() => void>();
 
