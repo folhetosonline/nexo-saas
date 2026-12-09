@@ -15,6 +15,7 @@
     "vercel-build": "tsx scripts/migrate.mts && tsx scripts/seed.mts && next build"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@radix-ui/react-tooltip": "^1.4.4",
     "bcryptjs": "3.0.3",
     "cmdk": "^1.1.1",

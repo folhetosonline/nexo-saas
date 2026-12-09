@@ -3,7 +3,7 @@
  * e o modo apresentação do mapa lê daqui, então os números da demo e do app são sempre os mesmos.
  * Tudo aqui é marcado como exemplo (isSample) e é substituído por dados reais pelos crons.
  */
-import { farmArea, farmNdviScore } from '../features/geo/lib/data';
+import { farmArea, farmGeo, farmNdviScore } from '../features/geo/lib/data';
 
 export type Dims = { comex: number; endiv: number; inad: number; sat: number; clima: number; jur: number };
 /** Municípios-foco do ICP: [IBGE, nome, UF, lat, lon, índices de exemplo 0–100]. */
@@ -21,11 +21,11 @@ export const DEMO_MUNIS: [number, string, string, number, number, Dims][] = [
   [5107040, 'Primavera do Leste', 'MT', -15.56, -54.296, { comex: 79, endiv: 44, inad: 48, sat: 80, clima: 70, jur: 41 }],
 ];
 
-export type DemoProducer = { name: string; ibge: number; culture: string; areaHa: number; carStatus: string; stage: string; own: { ndvi: number; div: number; jur: number }; note: string; value: number; mapFarm?: string };
+export type DemoProducer = { name: string; ibge: number; culture: string; areaHa: number; carStatus: string; stage: string; own: { ndvi: number; div: number; jur: number }; note: string; value: number; mapFarm?: string; geo?: ReturnType<typeof farmGeo> };
 /** Produtores de exemplo. As duas fazendas que existem no mapa tiram área e NDVI do próprio mapa. */
 export const demoProducers = (): DemoProducer[] => [
-  { name: 'Agropecuária Santa Aurora (exemplo)', ibge: 5107925, culture: 'Soja/milho', areaHa: farmArea('aurora'), carStatus: 'ativo', stage: 'proposta', own: { ndvi: farmNdviScore('aurora'), div: 70, jur: 90 }, note: 'Comentou sobre corte do Moderfrota em post de cooperativa', value: 3_000_000, mapFarm: 'aurora' },
-  { name: 'Fazenda Boa Vereda (exemplo)', ibge: 5105259, culture: 'Soja/milho', areaHa: farmArea('vereda'), carStatus: 'ativo', stage: 'qualificada', own: { ndvi: farmNdviScore('vereda'), div: 66, jur: 85 }, note: 'Procura silo e colheitadeira para a safra 27/28', value: 2_000_000, mapFarm: 'vereda' },
+  { name: 'Agropecuária Santa Aurora (exemplo)', ibge: 5107925, culture: 'Soja/milho', areaHa: farmArea('aurora'), carStatus: 'ativo', stage: 'proposta', own: { ndvi: farmNdviScore('aurora'), div: 70, jur: 90 }, note: 'Comentou sobre corte do Moderfrota em post de cooperativa', value: 3_000_000, mapFarm: 'aurora', geo: farmGeo('aurora') },
+  { name: 'Fazenda Boa Vereda (exemplo)', ibge: 5105259, culture: 'Soja/milho', areaHa: farmArea('vereda'), carStatus: 'ativo', stage: 'qualificada', own: { ndvi: farmNdviScore('vereda'), div: 66, jur: 85 }, note: 'Procura silo e colheitadeira para a safra 27/28', value: 2_000_000, mapFarm: 'vereda', geo: farmGeo('vereda') },
   { name: 'Grupo Chapadão Verde (exemplo)', ibge: 2919553, culture: 'Algodão', areaHa: 2900, carStatus: 'ativo', stage: 'pesquisa', own: { ndvi: 77, div: 48, jur: 70 }, note: 'Reclamou de exigência de hipoteca em vídeo público', value: 0 },
   { name: 'Sítio Três Irmãos (exemplo)', ibge: 4104808, culture: 'Soja/milho', areaHa: 420, carStatus: 'ativo', stage: 'qualificada', own: { ndvi: 84, div: 78, jur: 95 }, note: 'Pediu simulação de trator na feira', value: 1_000_000 },
   { name: 'Agrícola Serra do Balsas (exemplo)', ibge: 2101400, culture: 'Soja/milho', areaHa: 1800, carStatus: 'pendente', stage: 'pesquisa', own: { ndvi: 70, div: 55, jur: 64 }, note: 'CAR pendente de análise', value: 0 },

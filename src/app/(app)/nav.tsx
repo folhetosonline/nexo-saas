@@ -6,7 +6,7 @@ import { NexoWordmark } from '@/components/NexoWordmark';
 const GROUPS: [string, [string, string, string][]][] = [
   ['Operação', [['/visao', '', 'Visão geral'], ['/mapa', 'GEO', 'Mapa de talhões']]],
   ['Sales Intelligence', [['/contatos', 'SYS/01', 'Contatos e contas'], ['/pipeline', 'SYS/03', 'Pipeline'], ['/listening', 'SYS/04', 'Social Listening'], ['/reunioes', 'SYS/06', 'Cadências e reuniões']]],
-  ['Crédito agro', [['/consorcio', 'M1', 'Consórcio em Ondas'], ['/agro-sense', 'M2', 'Agro-Sense Score']]],
+  ['Crédito agro', [['/consorcio', 'M1', 'Consórcio em Ondas'], ['/agro-sense', 'M2', 'Agro-Sense Score'], ['/agrotech', 'IA', 'Agrotech']]],
   ['Plataforma', [['/integracoes', 'API', 'Integrações e webhooks'], ['/configuracoes', '', 'Configurações']]],
 ];
 

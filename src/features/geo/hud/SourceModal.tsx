@@ -5,8 +5,9 @@ import { demoStory } from '@/lib/demo-story';
 import { CONSORCIO_PADRAO, simularConsorcio } from '@/lib/engines/consorcio';
 import { DEMO_INSTITUTIONS, DEMO_SIGNALS } from '@/lib/demo-data';
 import { set, useStore } from '../store';
+import { useAgrotech } from './agrotech';
 
-export type SourceKey = 'agrosense' | 'listening' | 'sentinel' | 'consorcio' | 'distribuicao';
+export type SourceKey = 'agrosense' | 'listening' | 'sentinel' | 'agrotech' | 'consorcio' | 'distribuicao';
 
 /** Endpoints reais dos conectores do SaaS (src/lib/connectors). Na demo, os valores vêm do seed de exemplo. */
 const SOURCES: Record<SourceKey, { name: string; calls: string[]; what: string }> = {
@@ -26,6 +27,12 @@ const SOURCES: Record<SourceKey, { name: string; calls: string[]; what: string }
     'POST identity.dataspace.copernicus.eu/…/token  · OAuth client credentials',
     'POST sh.dataspace.copernicus.eu/api/v1/statistics  · evalscript NDVI, 10 m',
     'GET servicodados.ibge.gov.br/api/v1/localidades/municipios  · malha municipal'] },
+  agrotech: { name: 'Agrotech · satélite, lavoura e clima (5+ anos)', what: 'Clima diário, NDVI por safra e produtividade oficial viram um score e um parecer escrito pelo Claude. Sem chave: NASA POWER, Open-Meteo, MODIS e IBGE. Com chave gratuita: Sentinel-2.', calls: [
+    'GET power.larc.nasa.gov/api/temporal/daily/point  · chuva, temperatura e radiação desde 2020',
+    'GET modis.ornl.gov/rst/api/v1/MOD13Q1/subset  · NDVI 250 m a cada 16 dias',
+    'POST sh.dataspace.copernicus.eu/api/v1/statistics  · NDVI 10 m da fazenda (com chave)',
+    'GET apisidra.ibge.gov.br/values/t/1612  · produtividade de soja e milho do município',
+    'POST /api/agrotech/{conta}/analise  · parecer do Claude em streaming'] },
   consorcio: { name: 'Motor Consórcio em Ondas', what: 'Parcela = carta × (1 + adm + fundo de reserva) ÷ prazo. Moeda constante (Res. BCB 285).', calls: [
     'POST /api/v1/consorcio  · mesma rota da tela Consórcio',
     'GET api.bcb.gov.br/dados/serie/bcdata.sgs.432  · Selic meta (referência de juros)'] },
@@ -46,6 +53,19 @@ function useSensitivity() {
   }), []);
 }
 
+function AgrotechDataset() {
+  const { d, status } = useAgrotech();
+  if (!d) return <div className="text-xs text-fg-3">Consultando as fontes…</div>;
+  const n0 = (x: number | null) => (x == null ? '—' : x.toLocaleString('pt-BR'));
+  return (
+    <div>
+      <table className="w-full text-left text-xs"><thead className="font-mono text-[10px] text-fg-3"><tr><th className="py-1">SAFRA</th><th className="pl-2 text-right">CHUVA</th><th className="pl-2 text-right">VERANICO</th><th className="pl-2 text-right">≥35 °C</th><th className="pl-2 text-right">NDVI</th><th className="pl-2 text-right">SOJA</th></tr></thead>
+        <tbody className="num">{d.safras.map((s) => <tr key={s.safra} className={`border-t border-line ${s.veranicoMax >= 15 ? 'text-danger' : 'text-fg-2'}`}><td className="py-1">{s.safra}{s.parcial ? ' (em curso)' : ''}</td><td className="pl-2 text-right">{n0(s.chuvaMm)} mm</td><td className="pl-2 text-right">{s.veranicoMax} d</td><td className="pl-2 text-right">{s.diasCalor} d</td><td className="pl-2 text-right">{s.ndviPico == null ? '—' : s.ndviPico.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td className="pl-2 text-right">{s.produtividadeSoja == null ? (d.estimativaAtual?.safra === s.safra ? `${n1(d.estimativaAtual.scHa)} est.` : '—') : `${n1(s.produtividadeSoja)} sc/ha`}</td></tr>)}</tbody></table>
+      <p className="mt-2 text-2xs text-fg-3">Chuva de out a mar; veranico = maior sequência sem chuva útil entre dez e fev; NDVI de pico da safra; soja do município no IBGE. {status === 'real' ? `Fontes: ${d.fontes.filter((f) => f.ok).map((f) => f.nome).join(' · ')}.` : 'Séries de exemplo com a forma do clima de MT. No app, vêm de NASA POWER, MODIS ou Sentinel-2 e IBGE PAM.'} Score {d.score.total}/100.</p>
+    </div>
+  );
+}
+
 function Dataset({ k }: { k: SourceKey }) {
   const s = useMemo(() => demoStory(), []);
   if (k === 'agrosense') return (
@@ -53,6 +73,7 @@ function Dataset({ k }: { k: SourceKey }) {
       <tbody className="num">{s.ranking.map((r) => <tr key={r.ibge} className={`border-t border-line ${r.ibge === s.aurora.ibge ? 'text-accent' : 'text-fg-2'}`}><td className="py-1">{r.name}/{r.uf}</td>{s.dimensions.map((d) => <td key={d.id} className="text-right">{r.idx[d.id]}</td>)}<td className="text-right font-semibold">{n1(r.score)} {r.rating}</td></tr>)}</tbody></table>);
   if (k === 'listening') return (
     <ul className="space-y-1.5 text-xs">{DEMO_SIGNALS.map(([c, body, topic, com, sent], i) => <li key={i} className="flex gap-2 border-t border-line pt-1.5"><span className="w-14 shrink-0 font-mono text-[10px] uppercase text-fg-3">{c}</span><span className="flex-1 text-fg-2">{body}<span className="text-fg-3"> · {topic}</span></span><span className={`num shrink-0 ${sent === 'negativo' ? 'text-danger' : sent === 'positivo' ? 'text-accent' : 'text-warn'}`}>{com}</span></li>)}</ul>);
+  if (k === 'agrotech') return <AgrotechDataset />;
   if (k === 'sentinel') { const a = s.aurora; return <div className="text-xs text-fg-2">Santa Aurora: {a.areaHa.toLocaleString('pt-BR')} ha mapeados, NDVI convertido em <b className="text-fg">{a.own.ndvi}/100</b> (0,20 → 0; 0,85 → 100). É esse número que vai para a conta no CRM e para o score do produtor ({n1(a.score)}, {a.rating}).</div>; }
   if (k === 'consorcio') { const c = s.consorcio, p = s.premissas; return <div className="grid grid-cols-3 gap-2 text-xs">{[['Carta', mi(p.carta)], ['Ondas', String(p.ondas)], ['Prazo', `${p.prazoMeses} meses`], ['Adm. + FR', `${p.taxaAdm}% + ${p.fundoReserva}%`], ['Parcela', `R$ ${c.parcelaMensal.toLocaleString('pt-BR')}`], ['Soja', `R$ ${p.precoSaca}/sc`]].map(([k2, v]) => <div key={k2} className="rounded-md border border-line px-2 py-1"><div className="text-[10px] text-fg-3">{k2}</div><div className="num font-semibold">{v}</div></div>)}</div>; }
   const carteira = DEMO_INSTITUTIONS.reduce((t, i) => t + i[2], 0);
@@ -69,6 +90,7 @@ export function SourceModal() {
   const k = useStore((s) => s.source) as SourceKey | null;
   const [phase, setPhase] = useState(0);
   const sens = useSensitivity();
+  const ag = useAgrotech();
   const story = useMemo(() => demoStory(), []);
   useEffect(() => {
     if (!k) return; setPhase(0);
@@ -92,7 +114,7 @@ export function SourceModal() {
           <section>
             <div className="rounded-lg border border-line bg-black/40 p-3 font-mono text-[11px] leading-relaxed">
               {src.calls.map((c, i) => <div key={c} className={i < phase ? 'text-fg-2' : 'text-fg-3/40'}>{i < phase ? <span className="text-accent">✓ </span> : <span>· </span>}{c}</div>)}
-              <div className={done ? 'mt-1 text-accent' : 'mt-1 text-warn geo-blink'}>{done ? `OK · ${src.calls.length} chamadas · modo demonstração (valores de exemplo do seed)` : 'consultando…'}</div>
+              <div className={done ? 'mt-1 text-accent' : 'mt-1 text-warn geo-blink'}>{done ? `OK · ${src.calls.length} chamadas · ${k === 'agrotech' && ag.status === 'real' ? 'dados das fontes, guardados por 3 dias' : 'modo demonstração (valores de exemplo do seed)'}` : 'consultando…'}</div>
             </div>
             {done && <div className="geo-rise mt-3"><Dataset k={k} /></div>}
           </section>

@@ -1,6 +1,8 @@
 'use client';
 import { useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play, X, ShieldCheck, Target, MessageSquareWarning, Percent, Network, Database } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play, X, ShieldCheck, Target, MessageSquareWarning, Percent, Network, Database, Sprout } from 'lucide-react';
+import { NdviChart, ChuvaSafras, TEMA_HUD } from '@/features/agrotech/charts';
+import { getAgrotech, loadAgrotech, useAgrotech } from './agrotech';
 import { FARMS, FIELDS, SAT_DATES, ndvi, sampleField } from '../lib/data';
 import { T0, T1, hhmm } from '../lib/sim';
 import { demoStory } from '@/lib/demo-story';
@@ -10,7 +12,7 @@ import { camera, flyToField, orbit, queueAt } from '../map/MapView';
 import { getState, lastClear, set, setLeft, setRight, useStore } from '../store';
 
 type Ctx = { after: (ms: number, fn: () => void) => void };
-type Panel = 'publico' | 'reclamacoes' | 'credito' | 'juros' | 'distribuicao';
+type Panel = 'publico' | 'reclamacoes' | 'credito' | 'agrotech' | 'juros' | 'distribuicao';
 type Step = { id: string; kicker: string; title: string; body: string; metrics: () => [string, string][]; dur: number; enter: (c: Ctx) => void; panel?: Panel; source?: SourceKey };
 
 let story: ReturnType<typeof demoStory> | null = null;
@@ -73,6 +75,10 @@ export const STEPS: Step[] = [
     body: 'O NDVI que você acabou de ver entra na conta da Santa Aurora no CRM. Somado ao índice de Sorriso, ao endividamento e ao jurídico, vira o rating do produtor, com a mesma fórmula da tela Agro-Sense.',
     metrics: () => { const a = S().aurora; return [['SCORE', n1(a.score)], ['RATING', a.rating], ['NDVI DO MAPA', `${a.own.ndvi}/100`]]; }, dur: 15000, panel: 'credito',
     enter: () => { set({ split: false, terrain: false, selection: null, playing: false }); setLeft({ layer: 'satelite', index: 'ndvi' }); set({ dateIdx: lastClear() }); camera({ center: [-55.752, -12.527], zoom: 13.1, pitch: 40, bearing: -10 }); } },
+  { id: 'agrotech', source: 'agrotech', kicker: 'AGROTECH · IA ANALÍTICA DO AGRICULTOR', title: 'Seis anos de lavoura, lidos em segundos.',
+    body: 'O Agrotech cruza clima diário da NASA, vigor por satélite a cada passagem e a produtividade oficial do IBGE desde 2020. Mede veranicos, calor no enchimento de grãos e o pico de vigor de cada safra, liga o NDVI à produtividade e escreve o parecer para a visita e para o comitê. Cada número tem fonte.',
+    metrics: () => { const a = getAgrotech().d; if (!a) return [['SCORE AGROTECH', '…'], ['HISTÓRICO', '…'], ['PIOR VERANICO', '…']]; const f = a.safras.filter((x) => !x.parcial); const p = [...f].sort((x, y) => y.veranicoMax - x.veranicoMax)[0]; return [['SCORE AGROTECH', `${a.score.total}/100`], ['HISTÓRICO', `${f.length} safras`], ['PIOR VERANICO', p ? `${p.veranicoMax} d · ${p.safra}` : '—']]; }, dur: 16000, panel: 'agrotech',
+    enter: () => { loadAgrotech(); set({ split: false, terrain: false, selection: null }); setLeft({ layer: 'satelite', index: 'ndvi' }); set({ dateIdx: lastClear() }); camera({ center: [-55.745, -12.526], zoom: 12.9, pitch: 35, bearing: -6, duration: 2800 }); } },
   { id: 'juros', source: 'consorcio', kicker: 'CONSÓRCIO EM ONDAS · JUROS', title: 'Sem juros compostos e sem hipoteca da fazenda.',
     body: 'A proposta da Santa Aurora no pipeline é de R$ 3 milhões: três ondas de R$ 1 milhão. No consórcio, a parcela é a carta mais a taxa de administração, dividida pelo prazo. Comparando com um financiamento a 12,5% ao ano, a diferença aparece no bolso e em hectares.',
     metrics: () => { const c = S().consorcio; return [['PARCELA', brl(c.parcelaMensal)], ['ECONOMIA', mi(c.custoTotalFinanciamento - c.custoTotalConsorcio)], ['ESFORÇO', `-${n1(c.reducaoEsforco * 100)}%`]]; }, dur: 15000, panel: 'juros',
@@ -82,12 +88,12 @@ export const STEPS: Step[] = [
     metrics: () => [['PARCEIROS', String(DEMO_INSTITUTIONS.length)], ['CARTEIRA RURAL', `R$ ${DEMO_INSTITUTIONS.reduce((t, i) => t + i[2], 0).toLocaleString('pt-BR')} mi`], ['PIPELINE', mi(S().pipeline)]], dur: 15000, panel: 'distribuicao',
     enter: () => { set({ split: false, terrain: false, selection: null }); setLeft({ layer: 'satelite', index: 'ndvi' }); camera({ center: [-55.745, -12.53], zoom: 12.2, pitch: 30, bearing: -12, duration: 3200 }); } },
   { id: 'fechamento', kicker: 'NEXO', title: 'Visão de cada hectare. Controle de cada real.',
-    body: 'Satélite, colheita, logística, score e consórcio numa plataforma ligada a fontes públicas (Sentinel-2, BCB, Comex Stat, Open-Meteo, DataJud) e ao CRM do parceiro. Implantação por carteira, começando pelos municípios onde o banco ou a cooperativa já opera.',
+    body: 'Satélite, colheita, logística, score, IA Agrotech e consórcio numa plataforma ligada a fontes públicas (Sentinel-2, NASA POWER, IBGE, BCB, Comex Stat, DataJud) e ao CRM do parceiro. Implantação por carteira, começando pelos municípios onde o banco ou a cooperativa já opera.',
     metrics: () => [['MUNICÍPIOS-FOCO', String(S().ranking.length)], ['HECTARES NO MAPA', totalHa().toLocaleString('pt-BR')], ['PIPELINE', mi(S().pipeline)]], dur: 11000,
     enter: () => { set({ split: false, terrain: false, selection: null }); setLeft({ layer: 'satelite', index: 'ndvi' }); set({ dateIdx: lastClear() }); camera({ center: [-55.745, -12.53], zoom: 12.6, pitch: 20, bearing: 0, duration: 3000 }); } },
 ];
 
-export function startTour() { orbit(false); set({ tour: 0, tourAuto: true, sidebar: false, help: false, palette: false, playing: false }); }
+export function startTour() { orbit(false); loadAgrotech(); set({ tour: 0, tourAuto: true, sidebar: false, help: false, palette: false, playing: false }); }
 export function endTour() { orbit(false); set({ tour: null, playing: false, split: false, terrain: false, selection: null, sidebar: true }); }
 export function stepTour(d: number) {
   const s = getState(); if (s.tour === null) return;
@@ -158,6 +164,26 @@ function CreditoPanel() {
     </PanelShell>
   );
 }
+function AgrotechPanel() {
+  const { d, status, erro } = useAgrotech();
+  if (!d) return <PanelShell icon={<Sprout size={13} className="text-accent" />} kicker="AGROTECH · CONSULTANDO" title="NASA POWER, satélite e IBGE PAM…"><div className="mt-3 h-24 animate-pulse rounded-md bg-surface-2/70" /></PanelShell>;
+  const f = d.safras;
+  return (
+    <PanelShell icon={<Sprout size={13} className="text-accent" />} kicker={`AGROTECH · ${status === 'real' ? 'DADOS DAS FONTES' : 'SÉRIES DE EXEMPLO'}`} title={`${d.local.nome.replace(' (exemplo)', '')} · ${n1(d.periodo.anos)} anos`}>
+      <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+        <div className="rounded-md border border-accent/40 bg-accent/10 py-1.5"><div className="num text-lg font-semibold text-accent">{d.score.total}</div><div className="text-[10px] text-fg-3">score Agrotech</div></div>
+        <div className="rounded-md border border-line bg-surface-2/70 py-1.5"><div className="num text-lg font-semibold">{d.medias.produtividadeSoja != null ? n1(d.medias.produtividadeSoja) : '—'}</div><div className="text-[10px] text-fg-3">sc/ha município</div></div>
+        <div className="rounded-md border border-line bg-surface-2/70 py-1.5"><div className="num text-lg font-semibold">{d.estimativaAtual ? n1(d.estimativaAtual.scHa) : '—'}</div><div className="text-[10px] text-fg-3">{d.estimativaAtual ? `estimado ${d.estimativaAtual.safra}` : 'sem estimativa'}</div></div>
+      </div>
+      <div className="mt-3 font-mono text-[10px] tracking-wide text-fg-3">NDVI · PICO DE CADA SAFRA</div>
+      <div className="mt-1"><NdviChart d={d} t={TEMA_HUD} w={340} h={130} /></div>
+      <div className="mt-2 font-mono text-[10px] tracking-wide text-fg-3">CHUVA OUT–MAR (MM) · MAIOR VERANICO (DIAS) · MÉDIA {d.medias.chuvaMm.toLocaleString('pt-BR')} MM</div>
+      <div className="mt-6"><ChuvaSafras safras={f} media={d.medias.chuvaMm} t={TEMA_HUD} h={84} compacto /></div>
+      {d.alertas.slice(0, 2).map((a, i) => <p key={i} className={`mt-2 text-2xs leading-relaxed ${a.nivel === 'alto' ? 'text-danger' : 'text-warn'}`}>{a.texto}</p>)}
+      {status === 'exemplo' && <p className="mt-2 text-[10px] text-fg-3">Séries de exemplo{erro ? ' (fontes indisponíveis nesta tela)' : ''}. No app, os mesmos gráficos usam NASA POWER, MODIS/Sentinel-2 e IBGE.</p>}
+    </PanelShell>
+  );
+}
 function JurosPanel() {
   const s = S(), c = s.consorcio, p = s.premissas;
   const yrs = c.desembolsoAnual.consorcio.length, maxv = Math.max(...c.desembolsoAnual.consorcio, ...c.desembolsoAnual.financiamento);
@@ -212,11 +238,12 @@ function DistribuicaoPanel() {
     </PanelShell>
   );
 }
-const PANELS: Record<Panel, () => React.JSX.Element> = { publico: PublicoPanel, reclamacoes: ReclamacoesPanel, credito: CreditoPanel, juros: JurosPanel, distribuicao: DistribuicaoPanel };
+const PANELS: Record<Panel, () => React.JSX.Element> = { publico: PublicoPanel, reclamacoes: ReclamacoesPanel, credito: CreditoPanel, agrotech: AgrotechPanel, juros: JurosPanel, distribuicao: DistribuicaoPanel };
 
 /** Painel de narração do tour + engine de cenas (timers e autoavanço). */
 export function Tour({ left }: { left: number }) {
   const idx = useStore((s) => s.tour), auto = useStore((s) => s.tourAuto), src = useStore((s) => s.source);
+  useAgrotech(); // métricas da cena Agrotech chegam depois da consulta
   const step = idx === null ? null : STEPS[idx];
 
   useEffect(() => {
@@ -255,6 +282,6 @@ export function Tour({ left }: { left: number }) {
         <div className="mt-2 text-[10px] text-fg-3">Dados simulados para demonstração.</div>
       </div>
     </section>
-    {step.panel && (() => { const P = PANELS[step.panel]; return <div key={step.panel} className="absolute right-[64px] top-[64px] z-30 max-h-[calc(100vh-150px)] overflow-y-auto rounded-[12px]"><P /></div>; })()}
+    {step.panel && (() => { const P = PANELS[step.panel]; return <div key={`panel-${step.panel}`} className="absolute right-[64px] top-[64px] z-30 max-h-[calc(100vh-150px)] overflow-y-auto rounded-[12px]"><P /></div>; })()}
   </>);
 }

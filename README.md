@@ -19,6 +19,7 @@ Next.js 15 (App Router, server actions) · Postgres (Supabase ou qualquer Postgr
 | Agro-Sense | IBGE PAM/SIDRA, BCB SGS 21148/21136 e SICOR (Olinda), ComexStat, Open-Meteo ERA5 | não |
 | Agro-Sense | DataJud/CNJ (RJ e execuções por comarca) | `DATAJUD_API_KEY` (chave pública do CNJ) |
 | Agro-Sense | Sentinel-2 NDVI (Copernicus Statistical API) | `SENTINEL_CLIENT_ID/SECRET` |
+| Agrotech | NASA POWER, Open-Meteo, MODIS, IBGE PAM (sem chave) + Claude para o parecer ([docs/agrotech.md](docs/agrotech.md)) | `ANTHROPIC_API_KEY` |
 | Listening | Portais agro por RSS | não |
 | Listening | YouTube Data API v3 | `YOUTUBE_API_KEY` |
 | Listening | Reddit Data API | `REDDIT_CLIENT_ID/SECRET` |

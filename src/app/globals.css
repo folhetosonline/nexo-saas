@@ -59,3 +59,4 @@ code.k{font:12px ui-monospace,monospace;background:var(--panel2);padding:2px 6px
 @media(max-width:1100px){.g2,.gside{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;z-index:5;align-items:center}
  .side .grp,.side .me,.brand small,.side a code{display:none}.side a{flex:none}.g2e,.login{grid-template-columns:minmax(0,1fr)}}
+.md h3{margin:18px 0 8px;font-size:16px}.md h4{margin:14px 0 6px}.md p,.md li{color:var(--ink);max-width:80ch}.md ul,.md ol{padding-left:20px}.md table{margin:6px 0 10px;font-size:13px}.md i{color:var(--soft)}

@@ -238,3 +238,14 @@ export const simulations = pgTable('simulations', {
   result: jsonb().notNull(),
   createdAt: ts(),
 });
+
+/** Agrotech: dossiês de satélite, lavoura e clima por conta, guardados para não repetir consultas pesadas. */
+export const agrotechDossiers = pgTable('agrotech_dossiers', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  accountId: uuid().notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  dossier: jsonb().notNull(),
+  analysis: text(),
+  analysisModel: text(),
+  createdAt: ts(),
+}, (t) => [index('agd_acc').on(t.accountId, t.createdAt)]);

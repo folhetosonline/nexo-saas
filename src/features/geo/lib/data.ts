@@ -122,6 +122,12 @@ export const POIS = [
 ];
 
 /* ---------- Ponte mapa → CRM: os números que o SaaS usa vêm daqui ---------- */
+/** Centro e retângulo envolvente da fazenda (lon/lat), usados pelo Agrotech para pedir satélite e clima. */
+export function farmGeo(farmId: string) {
+  const fs = FIELDS.filter((f) => f.farmId === farmId);
+  const b: [number, number, number, number] = [Math.min(...fs.map((f) => f.bbox[0])), Math.min(...fs.map((f) => f.bbox[1])), Math.max(...fs.map((f) => f.bbox[2])), Math.max(...fs.map((f) => f.bbox[3]))];
+  return { lat: +((b[1] + b[3]) / 2).toFixed(5), lon: +((b[0] + b[2]) / 2).toFixed(5), bbox: b.map((x) => +x.toFixed(5)) as [number, number, number, number] };
+}
 export const farmArea = (farmId: string) => FIELDS.filter((f) => f.farmId === farmId).reduce((s, f) => s + f.ha, 0);
 /** NDVI médio da fazenda (ponderado por área) na última imagem limpa. */
 export function farmNdvi(farmId: string) {
