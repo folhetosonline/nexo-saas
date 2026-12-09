@@ -13,6 +13,7 @@ async function sat() {
   try {
     const r = await fetch('/api/sat/cenas', { cache: 'no-store' });
     if (!r.ok) throw new Error(`erro ${r.status}`);
+    set((s) => ({ live: { ...s.live, server: true } }));
     const j = (await r.json()) as { ativo: boolean; cenas?: SatDate[]; motivo?: string; consultadoEm?: string };
     if (!j.ativo || !j.cenas?.length) { set((s) => ({ live: { ...s.live, sat: false, satMotivo: j.motivo } })); return; }
     const prevLast = getState().live.sat ? undefined : null;

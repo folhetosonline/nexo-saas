@@ -8,6 +8,10 @@ import { lut, RAMPS, type RampId } from './colormap';
 import { cloudAt, elevation, FIELDS, indexFn, ndvi, productivity, SAT_DATES, type IndexId } from './data';
 import { pointInRing, tileToLngLat } from './geo';
 import { fbm } from './noise';
+import { CLASSES } from '@/lib/sat/mapbiomas-classes';
+
+const hex = (h: string, a = 150): [number, number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), a];
+const USO = { soja: hex(CLASSES[39].cor), pasto: hex(CLASSES[15].cor), mata: hex(CLASSES[3].cor), cerrado: hex(CLASSES[4].cor), agua: hex(CLASSES[33].cor) };
 
 const S = 256;
 type Px = (lon: number, lat: number, px: number, py: number) => [number, number, number, number] | null;
@@ -57,6 +61,18 @@ export function registerProtocols() {
       if (inF) { const v = ndvi(lon, lat, last); const k = (v - 0.15) / 0.75; return [118 - 70 * k + t * 14, 96 - 10 * k + t * 12, 70 - 40 * k + t * 8, 255]; }
       if (big > 0.62) return [64 + t * 20, 74 + t * 18, 48 + t * 10, 255]; // pastagem
       return [30 + t * 18, 46 + t * 20, 30 + t * 12, 255]; // mata/cerrado
+    }, z < 13 ? 2 : 1) };
+  });
+
+  // Uso do solo simulado nas cores do MapBiomas: soja nos talhões, pastagem e vegetação nativa fora
+  maplibregl.addProtocol('nexo-uso', async (p) => {
+    const { z, x, y } = parse(p.url);
+    return { data: await render(z, x, y, (lon, lat, inF) => {
+      if (inF) return USO.soja;
+      const big = fbm(lon * 60, lat * 60, 33, 3), w = fbm(lon * 140, lat * 140, 41, 2);
+      if (w > 0.78) return USO.agua;
+      if (big > 0.62) return USO.pasto;
+      return fbm(lon * 300, lat * 300, 37, 2) > 0.5 ? USO.mata : USO.cerrado;
     }, z < 13 ? 2 : 1) };
   });
 

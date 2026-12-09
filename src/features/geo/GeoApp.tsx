@@ -15,7 +15,7 @@ import { SourceModal } from './hud/SourceModal';
 import { Tour, endTour, startTour, stepTour } from './hud/Tour';
 import { connectLive } from './live';
 
-const KEY_LAYER: Record<string, LayerId> = { '1': 'satelite', '2': 'colheita', '3': 'relevo', '4': 'logistica' };
+const KEY_LAYER: Record<string, LayerId> = { '1': 'satelite', '2': 'colheita', '3': 'relevo', '4': 'logistica', '5': 'uso' };
 
 /** Atalhos globais. Ignorados enquanto o foco está num campo de texto (exceto ⌘K e Esc). */
 function useShortcuts() {

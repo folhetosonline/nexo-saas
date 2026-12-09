@@ -43,7 +43,7 @@ function Probe() {
 export const CommandFrame = memo(function CommandFrame() {
   const layer = useStore((s) => s.left.layer), tour = useStore((s) => s.tour), dateIdx = useStore((s) => s.dateIdx), live = useStore((s) => s.live);
   const sd = SAT_DATES[dateIdx];
-  const layerName = { satelite: 'SATÉLITE', colheita: 'COLHEITA', relevo: 'RELEVO', logistica: 'LOGÍSTICA' }[layer];
+  const layerName = { satelite: 'SATÉLITE', colheita: 'COLHEITA', relevo: 'RELEVO', logistica: 'LOGÍSTICA', uso: 'USO DO SOLO' }[layer];
   return (<>
     <div className="geo-vignette pointer-events-none absolute inset-0 z-10" aria-hidden />
     <div className="pointer-events-none absolute inset-2 z-10" aria-hidden>

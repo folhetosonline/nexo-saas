@@ -6,6 +6,7 @@ import { colorAt } from '../lib/colormap';
 import { set, useStore } from '../store';
 import { flyToField } from '../map/MapView';
 import { Tip } from './ui';
+import { FiltrosBusca, ResultadosBusca } from './Busca';
 import { NexoWordmark } from '@/components/NexoWordmark';
 
 /** Tendência de vigor por talhão: NDVI médio na data atual vs 2 imagens antes. Calculado uma vez por data. */
@@ -41,16 +42,19 @@ export const Sidebar = memo(function Sidebar() {
       <div className="px-3 pb-2">
         <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 focus-within:border-line-strong">
           <Search size={14} className="text-fg-3" />
-          <input value={query} onChange={(e) => set({ query: e.target.value })} placeholder="Buscar talhão, variedade…" aria-label="Buscar talhão" className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-3" />
+          <input value={query} onChange={(e) => set({ query: e.target.value })} placeholder="CNPJ, produtor, fazenda ou cultura…" aria-label="Buscar por CNPJ, produtor, fazenda ou cultura" className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-3" />
           <button onClick={() => set({ palette: true })} className="flex items-center gap-0.5" aria-label="Abrir paleta de comandos"><span className="kbd"><Command size={10} /></span><span className="kbd">K</span></button>
         </label>
       </div>
       <nav className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
+        <div className="-mx-1.5"><FiltrosBusca /></div>
+        <ResultadosBusca />
         {FARMS.map((farm) => (
           <div key={farm.id} className="mb-1">
             <div className="flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-fg-2"><ChevronDown size={14} className="text-fg-3" />{farm.name}<span className="ml-auto text-2xs text-fg-3">{farm.city}</span></div>
             {SAFRAS.map((sf) => {
-              const fields = FIELDS.filter((f) => f.farmId === farm.id && (!q || `${f.name} ${f.variety} ${f.id}`.toLowerCase().includes(q)));
+              const hit = FIELDS.filter((f) => f.farmId === farm.id && (!q || `${f.name} ${f.variety} ${f.id}`.toLowerCase().includes(q)));
+              const fields = hit.length ? hit : FIELDS.filter((f) => f.farmId === farm.id);
               const total = fields.reduce((s, f) => s + f.ha, 0);
               const active = sf.id === safraId;
               return (

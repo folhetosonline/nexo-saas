@@ -9,6 +9,7 @@ import { getSim } from '../sim-cache';
 import { set, useStore } from '../store';
 import { YEARS } from './LayerDock';
 import { Section, Spark, Stat, toast } from './ui';
+import { CLASSES } from '@/lib/sat/mapbiomas-classes';
 
 const STATUS_COLOR: Record<Status, string> = { colhendo: '#9BE15D', 'em rota': '#5AB8F2', retornando: '#5AB8F2', carregando: '#ECEDEF', descarregando: '#ECEDEF', 'na fila': '#F2665A', 'aguardando caminhão': '#F2665A', parado: '#8A8F98' };
 const fmtDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
@@ -51,7 +52,7 @@ function Histogram({ vals, ramp }: { vals: number[]; ramp: RampId }) {
 
 function FieldPanel({ id }: { id: string }) {
   const f = fieldById(id)!;
-  const view = useStore((s) => s.left), dateIdx = useStore((s) => s.dateIdx), liveSat = useStore((s) => s.live.sat);
+  const view = useStore((s) => s.left), dateIdx = useStore((s) => s.dateIdx), liveSat = useStore((s) => s.live.sat), server = useStore((s) => s.live.server);
   const farm = FARMS.find((x) => x.id === f.farmId)!;
   const date = SAT_DATES[dateIdx].date;
   const dap = Math.round((Date.parse(date) - Date.parse(f.plantedAt)) / 864e5);
@@ -61,7 +62,7 @@ function FieldPanel({ id }: { id: string }) {
       <Stat label="Plantio" value={`${f.plantedAt.slice(8, 10)}/${f.plantedAt.slice(5, 7)}`} sub={dap > 0 ? `${dap} DAP` : 'a plantar'} />
       <Stat label="Cultura" value={<span className="text-sm">{f.crop}</span>} sub={f.variety} />
     </div>
-    {view.layer === 'colheita' ? <YieldSection f={f} year={view.yieldYear} /> : view.layer === 'relevo' ? <ReliefSection f={f} /> : liveSat ? <LiveIndexSection f={f} index={view.index} dateIdx={dateIdx} /> : <IndexSection f={f} index={view.index} dateIdx={dateIdx} />}
+    {view.layer === 'uso' ? <UsoSection f={f} ano={view.usoAno} server={server} /> : view.layer === 'colheita' ? <YieldSection f={f} year={view.yieldYear} /> : view.layer === 'relevo' ? <ReliefSection f={f} /> : liveSat ? <LiveIndexSection f={f} index={view.index} dateIdx={dateIdx} /> : <IndexSection f={f} index={view.index} dateIdx={dateIdx} />}
     <Section title="Ações">
       <div className="grid grid-cols-2 gap-1.5">
         {[[Layers, 'Zonas de manejo', 'Zonas de manejo geradas a partir de 3 safras (prévia).'], [FileDown, 'Prescrição ISOXML', 'Prescrição de taxa variável exportada (prévia).'], [MapPin, 'Agendar visita', 'Visita técnica sugerida para os pontos de baixo vigor (prévia).'], [ExternalLink, 'Abrir conta', `Abriria ${farm.nexoAccount} em Contatos.`]].map(([Icon, label, msg]) => {
@@ -104,6 +105,35 @@ function LiveIndexSection({ f, index, dateIdx }: { f: Field; index: 'ndvi' | 'nd
       <p className="mt-1.5 text-2xs leading-relaxed text-fg-3">Média do índice no polígono a cada passagem do Sentinel-2, só com pixels de vegetação ou solo sem nuvem.</p>
     </Section>
   </>);
+}
+
+type Classe = { id: number; nome: string; grupo: string; ha: number; pct: number };
+/** O que o MapBiomas classificou dentro do talhão: lavoura, pastagem (pecuária) ou vegetação nativa, por ano. */
+function UsoSection({ f, ano, server }: { f: Field; ano: number; server: boolean }) {
+  const [res, setRes] = useState<Classe[] | null>(null), [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    if (!server) return;
+    let vivo = true; setRes(null); setErro(null);
+    fetch(`/api/sat/uso/area?talhao=${f.id}&ano=${ano}`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error ?? `erro ${r.status}`); if (vivo) setRes(j.classes); }).catch((e) => vivo && setErro(e instanceof Error ? e.message : String(e)));
+    return () => { vivo = false; };
+  }, [f.id, ano, server]);
+  const title = `Uso do solo · ${ano}`;
+  const classes: Classe[] | null = server ? res : [{ id: 39, nome: CLASSES[39].nome, grupo: 'lavoura', ha: f.ha, pct: 100 }];
+  if (erro) return <Section title={title}><p className="text-2xs text-warn">Não foi possível ler o MapBiomas: {erro}</p></Section>;
+  if (!classes) return <Section title={title}><div className="h-16 animate-pulse rounded-md bg-surface-2/70" /><p className="mt-1.5 text-2xs text-fg-3">Lendo os pixels de 30 m do talhão…</p></Section>;
+  const lav = classes.filter((c) => c.grupo === 'lavoura').reduce((t, c) => t + c.pct, 0), pasto = classes.filter((c) => c.grupo === 'pecuaria').reduce((t, c) => t + c.pct, 0);
+  return (
+    <Section title={title} right={<span className={`text-2xs ${server ? 'text-accent' : 'text-fg-3'}`}>{server ? 'MapBiomas Col. 10 · 30 m' : 'simulado'}</span>}>
+      <div className="mb-2 grid grid-cols-2 gap-2">
+        <Stat label="Lavoura" value={`${Math.round(lav)}%`} />
+        <Stat label="Pastagem (pecuária)" value={`${Math.round(pasto)}%`} tone={pasto > 20 ? 'warn' : undefined} />
+      </div>
+      <ul className="space-y-1">{classes.slice(0, 6).map((c) => (
+        <li key={c.id} className="flex items-center gap-2 text-xs text-fg-2"><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: CLASSES[c.id]?.cor ?? '#888' }} /><span className="truncate">{c.nome}</span><span className="num ml-auto text-fg-3">{c.ha.toLocaleString('pt-BR')} ha · {c.pct.toLocaleString('pt-BR')}%</span></li>
+      ))}</ul>
+      <p className="mt-1.5 text-2xs leading-relaxed text-fg-3">{server ? 'Classificação anual do MapBiomas sobre o Landsat. Pecuária é identificada pela área de pastagem, não por contagem de animais.' : 'Na prévia o uso do solo é simulado. No servidor, a leitura vem do MapBiomas.'}</p>
+    </Section>
+  );
 }
 
 function IndexSection({ f, index, dateIdx }: { f: Field; index: 'ndvi' | 'ndre' | 'umidade'; dateIdx: number }) {

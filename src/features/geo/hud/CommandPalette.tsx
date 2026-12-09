@@ -1,6 +1,6 @@
 'use client';
 import { Command } from 'cmdk';
-import { Satellite, Wheat, Mountain, Truck, Columns2, Box, Map as MapIcon, Warehouse, Tractor, Calendar, Keyboard, PanelLeft } from 'lucide-react';
+import { Satellite, Sprout, Wheat, Mountain, Truck, Columns2, Box, Map as MapIcon, Warehouse, Tractor, Calendar, Keyboard, PanelLeft } from 'lucide-react';
 import { FIELDS, FARMS, POIS, SAT_DATES } from '../lib/data';
 import { MACHINES, ROUTES } from '../lib/sim';
 import { getState, set, setLeft, useStore, type LayerId } from '../store';
@@ -8,7 +8,7 @@ import { flyTo, flyToField } from '../map/MapView';
 import { getSim } from '../sim-cache';
 import { T0 } from '../lib/sim';
 
-const LAYER_ICONS: Record<LayerId, typeof Satellite> = { satelite: Satellite, colheita: Wheat, relevo: Mountain, logistica: Truck };
+const LAYER_ICONS: Record<LayerId, typeof Satellite> = { satelite: Satellite, colheita: Wheat, relevo: Mountain, logistica: Truck, uso: Sprout };
 
 /** Paleta ⌘K (Linear): busca talhões, máquinas e ações num só lugar. */
 export function CommandPalette() {
@@ -27,8 +27,8 @@ export function CommandPalette() {
         <Command.List className="max-h-[56vh] overflow-y-auto py-1">
           <Command.Empty className="px-4 py-6 text-center text-sm text-fg-3">Nada encontrado.</Command.Empty>
           <Command.Group heading="Camadas" className={group}>
-            {(['satelite', 'colheita', 'relevo', 'logistica'] as LayerId[]).map((l, i) => { const I = LAYER_ICONS[l]; return (
-              <Command.Item key={l} value={`camada ${l}`} onSelect={run(() => setLeft({ layer: l }))} className={item}><I size={15} />Camada: {['Satélite / NDVI', 'Colheita / Produtividade', 'Relevo / curvas de nível', 'Logística & frota'][i]}<span className="kbd ml-auto">{i + 1}</span></Command.Item>); })}
+            {(['satelite', 'colheita', 'relevo', 'logistica', 'uso'] as LayerId[]).map((l, i) => { const I = LAYER_ICONS[l]; return (
+              <Command.Item key={l} value={`camada ${l}`} onSelect={run(() => setLeft({ layer: l }))} className={item}><I size={15} />Camada: {['Satélite / NDVI', 'Colheita / Produtividade', 'Relevo / curvas de nível', 'Logística & frota', 'Uso do solo / culturas e pastagem'][i]}<span className="kbd ml-auto">{i + 1}</span></Command.Item>); })}
           </Command.Group>
           <Command.Group heading="Talhões" className={group}>
             {FIELDS.map((f) => (

@@ -64,6 +64,8 @@ function swapBase(m: MLMap, google: string | null) {
   m.addLayer({ id: 'base', type: 'raster', source: 'base', paint }, 'hillshade');
 }
 const yieldTiles = (v: View) => [`nexo-yield://{z}/{x}/{y}?y=${v.yieldYear}`];
+/** Uso do solo: MapBiomas pelo servidor; na prévia sem servidor, uma versão simulada coerente com a base. */
+const usoTiles = (v: View, server = getState().live.server) => [server ? `/api/sat/uso/tile/${v.usoAno}/{z}/{x}/{y}` : `nexo-uso://{z}/{x}/{y}`];
 
 function style(v: View, s: State): StyleSpecification {
   const date = SAT_DATES[s.dateIdx].date;
@@ -74,6 +76,7 @@ function style(v: View, s: State): StyleSpecification {
       base: baseSource(s.live.google),
       idx: raster(idxTiles(v, date)),
       yield: raster(yieldTiles(v)),
+      uso: { ...raster(usoTiles(v, s.live.server)), attribution: s.live.server ? 'Uso do solo: MapBiomas (CC BY-SA)' : '' },
       relief: raster(['nexo-relief://{z}/{x}/{y}']),
       dem: { type: 'raster-dem', tiles: ['nexo-dem://{z}/{x}/{y}'], tileSize: 256, encoding: 'terrarium', maxzoom: 14, minzoom: 9 },
       fields: { type: 'geojson', data: fieldsGeo },
@@ -87,6 +90,7 @@ function style(v: View, s: State): StyleSpecification {
       { id: 'hillshade', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.25, 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#000000' } },
       { id: 'idx', type: 'raster', source: 'idx', paint: { 'raster-opacity': 0.95, 'raster-fade-duration': 120 } },
       { id: 'yield', type: 'raster', source: 'yield', paint: { 'raster-opacity': 0.95, 'raster-fade-duration': 120 } },
+      { id: 'uso', type: 'raster', source: 'uso', paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 120 } },
       { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.85 } },
       { id: 'fields-fill', type: 'fill', source: 'fields', paint: { 'fill-color': '#9BE15D', 'fill-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 0.08, ['boolean', ['feature-state', 'hover'], false], 0.05, 0] } },
       { id: 'fields-line', type: 'line', source: 'fields', paint: { 'line-color': ['case', ['boolean', ['feature-state', 'selected'], false], '#9BE15D', '#ECEDEF'], 'line-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.55], 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 2.5, 1.1] } },
@@ -103,9 +107,9 @@ function style(v: View, s: State): StyleSpecification {
 }
 
 const VIS: Record<View['layer'], string[]> = {
-  satelite: ['idx'], colheita: ['yield'], relevo: ['relief'], logistica: ['routes-casing', 'routes', 'pois', 'machines-halo', 'machines'],
+  satelite: ['idx'], colheita: ['yield'], relevo: ['relief'], uso: ['uso'], logistica: ['routes-casing', 'routes', 'pois', 'machines-halo', 'machines'],
 };
-const ALL = ['idx', 'yield', 'relief', 'routes-casing', 'routes', 'pois', 'machines-halo', 'machines'];
+const ALL = ['idx', 'yield', 'uso', 'relief', 'routes-casing', 'routes', 'pois', 'machines-halo', 'machines'];
 function visibleIn(v: View) {
   const on = new Set(VIS[v.layer]);
   on.add('pois'); // armazém sempre visível como referência
@@ -122,6 +126,7 @@ function applyView(m: MLMap, v: View, s: State, prev?: { v: View; s: State }) {
   const date = SAT_DATES[s.dateIdx].date;
   if (!prev || prev.v.index !== v.index || prev.s.dateIdx !== s.dateIdx || prev.s.live.sat !== s.live.sat) (m.getSource('idx') as RasterTileSource).setTiles(idxTiles(v, date, s.live.sat));
   if (!prev || prev.v.yieldYear !== v.yieldYear) (m.getSource('yield') as RasterTileSource).setTiles(yieldTiles(v));
+  if (!prev || prev.v.usoAno !== v.usoAno || prev.s.live.server !== s.live.server) (m.getSource('uso') as RasterTileSource).setTiles(usoTiles(v, s.live.server));
 }
 
 type SelHold = { cur: { src: string; id: number } | null };
@@ -209,7 +214,7 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
       if (!m.isStyleLoaded() && !prev) return;
       const s = getState(), v = side === 'left' ? s.left : s.right;
       if (!prev) return;
-      if (prev.v !== v || prev.s.dateIdx !== s.dateIdx || prev.s.live.sat !== s.live.sat) applyView(m, v, s, prev);
+      if (prev.v !== v || prev.s.dateIdx !== s.dateIdx || prev.s.live.sat !== s.live.sat || prev.s.live.server !== s.live.server) applyView(m, v, s, prev);
       if (prev.s.live.google !== s.live.google) { swapBase(m, s.live.google); applyView(m, v, s); }
       if (prev.s.time !== s.time) (m.getSource('machines') as GeoJSONSource).setData(machinesGeo(getSim(), s.time));
       if (prev.s.time !== s.time || prev.v.layer !== v.layer) updatePing();
