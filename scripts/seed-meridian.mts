@@ -18,7 +18,7 @@ const { DEMO_MUNIS, DEMO_SIGNALS } = mod(demoNs);
 const { CENARIOS, LISTENING_REAL, LISTENING_TOPICS, VENDEDORES, carteiraInstitutions, carteiraProducers, decisores, historico, linhaDoTempo, vendedorDaUf } = mod(carteiraNs);
 const { CONSORCIO_PADRAO, simularConsorcio } = mod(consorcioNs);
 
-const VERSAO = 'meridian-demo-v1';
+const VERSAO = 'meridian-demo-v2';
 const schema = ((schemaNs as unknown as { default?: typeof schemaNs }).default ?? schemaNs) as typeof schemaNs;
 if (!process.env.DATABASE_URL) { console.log('seed-meridian: sem DATABASE_URL, pulando'); process.exit(0); }
 const client = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });

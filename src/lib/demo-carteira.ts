@@ -38,15 +38,16 @@ export const EXTRA_PRODUCERS: Extra[] = [
 export const carteiraProducers = () => [...demoProducers(), ...EXTRA_PRODUCERS];
 export const carteiraInstitutions = DEMO_INSTITUTIONS;
 
-/** Decisores fictícios por conta (e-mails em domínio .invalid, que não existe). */
+/** Decisores fictícios por conta (e-mails em domínio .invalid, que não existe; telefones na faixa fictícia 90000-0xxx). */
 const NOMES = ['Antônio Bertolini', 'Luciana Zanatta', 'Pedro Schneider', 'Mariana Kuhn', 'Roberto Vieira', 'Patrícia Lorenzi', 'Eduardo Fachin', 'Sandra Moretti', 'Gustavo Rech', 'Fernanda Dalla Costa', 'Alexandre Pivetta', 'Cláudia Bonato', 'Henrique Maggioni', 'Tatiane Basso', 'Leandro Toledo', 'Renata Scheffer', 'Diego Arantes', 'Viviane Kirsch', 'Fábio Andreatta', 'Simone Rigo', 'Otávio Mattos'];
 const CARGOS = ['Proprietário', 'Diretora financeira', 'Gerente agrícola', 'Sócia administradora', 'Controller'];
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');
+const fone = (n: number) => `+55 65 90000-${String(n).padStart(4, '0')}`;
 export function decisores(i: number) {
   const a = NOMES[i % NOMES.length], b = NOMES[(i * 7 + 3) % NOMES.length];
   return [
-    { name: `${a} (exemplo)`, role: CARGOS[i % CARGOS.length], email: `${slug(a)}@exemplo.invalid`, whatsappOptIn: i % 3 !== 0 },
-    ...(i % 2 === 0 ? [{ name: `${b} (exemplo)`, role: CARGOS[(i + 2) % CARGOS.length], email: `${slug(b)}@exemplo.invalid`, whatsappOptIn: false }] : []),
+    { name: `${a} (exemplo)`, role: CARGOS[i % CARGOS.length], email: `${slug(a)}@exemplo.invalid`, phone: fone(i * 2 + 1), whatsappOptIn: i % 3 !== 0 },
+    ...(i % 2 === 0 ? [{ name: `${b} (exemplo)`, role: CARGOS[(i + 2) % CARGOS.length], email: `${slug(b)}@exemplo.invalid`, phone: fone(i * 2 + 2), whatsappOptIn: false }] : []),
   ];
 }
 
