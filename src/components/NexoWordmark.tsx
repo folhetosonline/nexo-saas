@@ -14,7 +14,7 @@ const CSS = `.nexo-wordmark{display:block;overflow:visible;flex-shrink:0}
 
 export function NexoWordmark({ width = 116, color = '#e3f8f1', className = '' }: { width?: number; color?: string; className?: string }) {
   return (
-    <svg className={`nexo-wordmark ${className}`} width={width} viewBox="0 0 120 26" role="img" aria-label="nexo" style={{ color, height: 'auto' }} xmlns="http://www.w3.org/2000/svg">
+    <svg className={`nexo-wordmark ${className}`} width={width} viewBox="0 0 120 26" role="img" aria-label="nexo" height={Math.round((width * 26) / 120)} style={{ color, height: 'auto', aspectRatio: '120 / 26', maxWidth: '100%' }} xmlns="http://www.w3.org/2000/svg">
       <style>{CSS}</style>
       <title>nexo</title>
       <g dangerouslySetInnerHTML={{ __html: BRICKS }} />

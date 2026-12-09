@@ -14,6 +14,7 @@ h1{font-size:clamp(24px,2.6vw,34px)}h2{font-size:18px;margin-bottom:10px}h3{font
 .side a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--ink);text-decoration:none;min-height:40px}
 .side a:hover{background:var(--panel2)}.side a.on{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
 .side a code{font:600 11px 'Space Grotesk';color:var(--mute);width:42px}
+.side>*{flex-shrink:0}
 .side .me{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
 main{padding:clamp(18px,2.6vw,34px) clamp(16px,3vw,40px) 60px;max-width:1360px;width:100%}
 .top{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:end;margin-bottom:20px}
