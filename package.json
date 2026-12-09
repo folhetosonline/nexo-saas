@@ -11,8 +11,8 @@
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.mts",
-    "db:seed": "tsx scripts/seed.mts",
-    "vercel-build": "tsx scripts/migrate.mts && tsx scripts/seed.mts && next build"
+    "db:seed": "tsx scripts/seed.mts && tsx scripts/seed-meridian.mts",
+    "vercel-build": "tsx scripts/migrate.mts && tsx scripts/seed.mts && tsx scripts/seed-meridian.mts && next build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
