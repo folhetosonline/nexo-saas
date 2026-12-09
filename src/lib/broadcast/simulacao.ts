@@ -122,7 +122,10 @@ export function simular(passos: Passo[], publico: Contato[], opts: { vendedor?: 
       if (p.canal === 'li_inmail') inmails++;
 
       const sms = p.canal === 'rcs' && !pf.rcs;
-      const tx = sms ? { ...canal.taxas, abertura: 0.55, resposta: 0.05 } : canal.taxas;
+      // mídia rica: vídeo no cabeçalho ou carrossel engajam mais (premissa); no SMS de fallback a mídia vira link
+      const fx = sms ? 1 : p.formato === 'carrossel' ? 1.25 : p.formato === 'midia' ? 1.15 : 1;
+      const tx0 = sms ? { ...canal.taxas, abertura: 0.55, resposta: 0.05 } : canal.taxas;
+      const tx = { ...tx0, abertura: Math.min(0.97, tx0.abertura * (fx > 1 ? 1.05 : 1)), resposta: Math.min(0.9, tx0.resposta * fx) };
       r.enviados++;
       if (p.canal === 'li_post') {
         if (rnd(key, 'viu') < tx.abertura) { r.entregues++; r.abertos++; abriu = true; ev.push({ dia: p.dia, hora, canal: p.canal, passo: p.id, tipo: 'aberto', detalhe: 'viu o post no feed' }); if (rnd(key, 'reage') < 0.35) { engajou = true; ev.push({ dia: p.dia, hora: depois(hora, key + 'r'), canal: p.canal, passo: p.id, tipo: 'reagiu', detalhe: 'reagiu ao post' }); } }

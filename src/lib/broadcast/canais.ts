@@ -84,7 +84,26 @@ export function preencher(t: string, c: Contato, vendedor = 'Equipe NEXO') {
   return t.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => v[k] ?? m);
 }
 
-export type Passo = { id: string; dia: number; canal: CanalId; condicao: Condicao; assunto?: string; titulo?: string; texto: string; botoes?: string };
+export type Formato = 'texto' | 'midia' | 'carrossel';
+export type Card = { titulo?: string; texto: string; midia: string; botoes?: string };
+export type Passo = { id: string; dia: number; canal: CanalId; condicao: Condicao; assunto?: string; titulo?: string; texto: string; botoes?: string; formato?: Formato; midia?: string; cards?: Card[] };
+
+/** Mídias de exemplo (vídeos curtos de 6 s gerados do próprio mapa, 640×360, sem áudio). */
+export const MIDIAS: Record<string, { nome: string; video: string; poster: string; dur: number }> = {
+  maquinario: { nome: 'Colheitadeira sem hipoteca', video: '/broadcast/maquinario.mp4', poster: '/broadcast/maquinario.jpg', dur: 6 },
+  silos: { nome: 'Silos e armazém em ondas', video: '/broadcast/silos.mp4', poster: '/broadcast/silos.jpg', dur: 6 },
+  frota: { nome: 'Frota para a colheita', video: '/broadcast/frota.mp4', poster: '/broadcast/frota.jpg', dur: 6 },
+};
+/** Limites de mídia: WhatsApp (template com cabeçalho de mídia e carrossel de cards) e RCS (card rico e carrossel). */
+export const LIMITES_MIDIA = {
+  whatsapp: { cardsMin: 2, cardsMax: 10, cardTexto: 160, cardBotoes: 2, botao: 25, rodape: 60, videoMB: 16 },
+  rcs: { cardsMin: 2, cardsMax: 10, cardTitulo: 200, cardTexto: 2000, cardBotoes: 4, botao: 25, videoMB: 100 },
+};
+export const FORMATOS: Partial<Record<CanalId, { id: Formato; nome: string }[]>> = {
+  whatsapp: [{ id: 'texto', nome: 'Texto com botões' }, { id: 'midia', nome: 'Vídeo no cabeçalho' }, { id: 'carrossel', nome: 'Carrossel de mídia' }],
+  rcs: [{ id: 'texto', nome: 'Card rico com imagem' }, { id: 'midia', nome: 'Card com vídeo' }, { id: 'carrossel', nome: 'Carrossel de cards' }],
+};
+
 export type Condicao = 'todos' | 'sem_resposta' | 'abriu_sem_resposta' | 'conectado' | 'nao_conectado';
 export const CONDICOES: Record<Condicao, string> = {
   todos: 'Todos os ativos', sem_resposta: 'Quem não respondeu', abriu_sem_resposta: 'Abriu e não respondeu', conectado: 'Já conectados no LinkedIn', nao_conectado: 'Ainda não conectados',
@@ -94,8 +113,10 @@ export const CONDICOES: Record<Condicao, string> = {
 export function validar(p: Passo, amostra: Contato[]) {
   const c = CANAIS[p.canal], erros: string[] = [], avisos: string[] = [];
   const pior = (t: string) => Math.max(t.length, ...amostra.map((x) => preencher(t, x).length));
-  for (const f of c.campos) {
+  const carrosselRcs = p.canal === 'rcs' && p.formato === 'carrossel';
+  for (const f of carrosselRcs ? [] : c.campos) {
     if (f.id === 'botoes') {
+      if (p.formato === 'carrossel') continue;
       const bs = (p.botoes ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
       if (bs.length > f.max) erros.push(`${f.rotulo}: no máximo ${f.max}`);
       bs.forEach((b) => b.length > (p.canal === 'whatsapp' ? 20 : LIMITES.rcsSugestao) && erros.push(`Botão “${b}” passa de ${p.canal === 'whatsapp' ? 20 : 25} caracteres`));
@@ -107,6 +128,21 @@ export function validar(p: Passo, amostra: Contato[]) {
     if (n > f.max) erros.push(`${f.rotulo}: ${n.toLocaleString('pt-BR')} de ${f.max.toLocaleString('pt-BR')} caracteres (com as variáveis preenchidas)`);
     else if (f.recomendado && n > f.recomendado) avisos.push(`${f.rotulo} acima do recomendado (${f.recomendado.toLocaleString('pt-BR')})`);
   }
+  if ((p.canal === 'whatsapp' || p.canal === 'rcs') && p.formato === 'carrossel') {
+    const L = LIMITES_MIDIA[p.canal], cs = p.cards ?? [];
+    if (cs.length < L.cardsMin || cs.length > L.cardsMax) erros.push(`Carrossel: de ${L.cardsMin} a ${L.cardsMax} cards (agora ${cs.length})`);
+    cs.forEach((cd, i) => {
+      const tt = pior(cd.texto), lim = p.canal === 'whatsapp' ? LIMITES_MIDIA.whatsapp.cardTexto : LIMITES_MIDIA.rcs.cardTexto;
+      if (!cd.texto.trim()) erros.push(`Card ${i + 1}: texto vazio`); else if (tt > lim) erros.push(`Card ${i + 1}: texto com ${tt} de ${lim} caracteres`);
+      if (p.canal === 'rcs' && cd.titulo && pior(cd.titulo) > LIMITES_MIDIA.rcs.cardTitulo) erros.push(`Card ${i + 1}: título acima de 200`);
+      if (!MIDIAS[cd.midia]) erros.push(`Card ${i + 1}: escolha a mídia`);
+      const bs = (cd.botoes ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+      if (bs.length > L.cardBotoes) erros.push(`Card ${i + 1}: no máximo ${L.cardBotoes} botões`);
+      bs.forEach((x) => x.length > L.botao && erros.push(`Card ${i + 1}: botão “${x}” passa de ${L.botao}`));
+    });
+    if (p.canal === 'whatsapp' && cs.length && new Set(cs.map((cd) => MIDIAS[cd.midia]?.video ? 'video' : 'imagem')).size > 1) erros.push('WhatsApp: todos os cards do carrossel precisam do mesmo tipo de mídia');
+  }
+  if (p.formato === 'midia' && !MIDIAS[p.midia ?? '']) erros.push('Escolha o vídeo do cabeçalho');
   if (p.canal === 'email' && !/descadastr|sair da lista|não quer receber/i.test(p.texto)) avisos.push('Inclua a frase de descadastro (o rodapé já leva o link)');
   if (p.canal === 'li_messenger' && p.condicao !== 'conectado') avisos.push('Messenger só chega a conexões: a simulação pula quem não está conectado');
   if (p.canal === 'li_convite' && p.condicao === 'conectado') erros.push('Convite para quem já é conexão não faz sentido');

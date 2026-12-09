@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import './broadcast.css';
-import { CANAIS, CONDICOES, LIMITES, ORDEM_CANAIS, VARIAVEIS, preencher, validar, type CanalId, type Condicao, type Contato, type Passo } from '@/lib/broadcast/canais';
+import { CANAIS, CONDICOES, FORMATOS, LIMITES, LIMITES_MIDIA, MIDIAS, ORDEM_CANAIS, VARIAVEIS, preencher, validar, type CanalId, type Card, type Condicao, type Contato, type Formato, type Passo } from '@/lib/broadcast/canais';
 import { REGUAS } from '@/lib/broadcast/reguas';
 import { perfilSimulado, simular, type Simulacao } from '@/lib/broadcast/simulacao';
 import { Preview } from './preview';
@@ -157,7 +157,16 @@ function Editor({ passo, v, amostra, onChange, onRemove }: { passo: Passo; v: { 
       <label className="f" style={{ margin: 0, flex: 1 }}><label>Para quem</label>
         <select value={passo.condicao} onChange={(e) => onChange({ condicao: e.target.value as Condicao })}>{(Object.keys(CONDICOES) as Condicao[]).map((k) => <option key={k} value={k}>{CONDICOES[k]}</option>)}</select></label>
     </div>
-    {c.campos.map((f) => {
+    {FORMATOS[passo.canal] && (
+      <div className="f"><label>Formato</label>
+        <div className="row" style={{ gap: 6 }}>{FORMATOS[passo.canal]!.map((fm) => <button key={fm.id} className="sm" aria-pressed={(passo.formato ?? 'texto') === fm.id} style={(passo.formato ?? 'texto') === fm.id ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined}
+          onClick={() => onChange({ formato: fm.id as Formato, ...(fm.id === 'midia' && !passo.midia ? { midia: 'maquinario' } : {}), ...(fm.id === 'carrossel' && !passo.cards?.length ? { cards: CARDS_PADRAO.map((x) => ({ ...x })) } : {}) })}>{fm.nome}</button>)}</div>
+      </div>)}
+    {passo.formato === 'midia' && (
+      <div className="f"><label>Vídeo curto ({passo.canal === 'whatsapp' ? `cabeçalho do template, até ${LIMITES_MIDIA.whatsapp.videoMB} MB` : `card rico, até ${LIMITES_MIDIA.rcs.videoMB} MB`})</label>
+        <select value={passo.midia ?? ''} onChange={(e) => onChange({ midia: e.target.value })}>{Object.entries(MIDIAS).map(([id, m]) => <option key={id} value={id}>{m.nome} · {m.dur} s</option>)}</select></div>)}
+    {passo.formato === 'carrossel' && <CardsEditor canal={passo.canal as 'whatsapp' | 'rcs'} cards={passo.cards ?? []} onChange={(cards) => onChange({ cards })} />}
+    {c.campos.filter((f) => !(passo.formato === 'carrossel' && (passo.canal === 'rcs' || f.id === 'botoes'))).map((f) => {
       if (f.id === 'botoes') return (
         <div className="f" key={f.id}><label>{f.rotulo}</label><textarea rows={3} value={passo.botoes ?? ''} onChange={(e) => onChange({ botoes: e.target.value })} style={{ minHeight: 70 }} /></div>);
       const val = f.id === 'assunto' ? passo.assunto : f.id === 'titulo' ? passo.titulo : passo.texto;
@@ -174,6 +183,31 @@ function Editor({ passo, v, amostra, onChange, onRemove }: { passo: Passo; v: { 
     {v.erros.map((e) => <p key={e} className="rD" style={{ fontSize: 13, margin: '4px 0' }}>✕ {e}</p>)}
     {v.avisos.map((e) => <p key={e} className="rC" style={{ fontSize: 13, margin: '4px 0' }}>! {e}</p>)}
   </>);
+}
+
+const CARDS_PADRAO: Card[] = [
+  { titulo: 'Colheitadeira e trator', texto: 'Carta de R$ 1 mi em 100 meses, sem juros compostos.', midia: 'maquinario', botoes: 'Simular máquina' },
+  { titulo: 'Silos e armazém', texto: 'Armazene a safra e venda na melhor hora.', midia: 'silos', botoes: 'Simular silo' },
+  { titulo: 'Frota de caminhões', texto: 'Graneleiros para escoar a colheita.', midia: 'frota', botoes: 'Simular frota' },
+];
+function CardsEditor({ canal, cards, onChange }: { canal: 'whatsapp' | 'rcs'; cards: Card[]; onChange: (c: Card[]) => void }) {
+  const L = LIMITES_MIDIA[canal], up = (i: number, p: Partial<Card>) => onChange(cards.map((c, j) => (j === i ? { ...c, ...p } : c)));
+  return (
+    <div className="f"><label>Cards do carrossel ({cards.length} de {L.cardsMin}–{L.cardsMax}; {canal === 'whatsapp' ? `texto até ${L.cardTexto}, ${L.cardBotoes} botões por card, mesma mídia em todos` : `título até ${LIMITES_MIDIA.rcs.cardTitulo}, até ${L.cardBotoes} sugestões`})</label>
+      <div className="bc-cards">{cards.map((cd, i) => (
+        <div key={i} className="card">
+          <div className="row" style={{ justifyContent: 'space-between' }}><b style={{ fontSize: 13 }}>Card {i + 1}</b><button className="sm" onClick={() => onChange(cards.filter((_, j) => j !== i))} disabled={cards.length <= L.cardsMin}>Remover</button></div>
+          <div className="row" style={{ marginTop: 6 }}>
+            <select value={cd.midia} onChange={(e) => up(i, { midia: e.target.value })} aria-label={`Vídeo do card ${i + 1}`}>{Object.entries(MIDIAS).map(([id, m]) => <option key={id} value={id}>🎬 {m.nome}</option>)}</select>
+            {canal === 'rcs' && <input value={cd.titulo ?? ''} onChange={(e) => up(i, { titulo: e.target.value })} placeholder="Título" aria-label={`Título do card ${i + 1}`} style={{ flex: 1 }} />}
+          </div>
+          <textarea rows={2} value={cd.texto} onChange={(e) => up(i, { texto: e.target.value })} aria-label={`Texto do card ${i + 1}`} style={{ marginTop: 6, minHeight: 56 }} />
+          <input value={(cd.botoes ?? '').replace(/\n/g, ' | ')} onChange={(e) => up(i, { botoes: e.target.value.split('|').map((x) => x.trim()).join('\n') })} placeholder="Botões separados por |" aria-label={`Botões do card ${i + 1}`} style={{ marginTop: 6, width: '100%' }} />
+        </div>))}
+      </div>
+      {cards.length < L.cardsMax && <button className="sm" style={{ marginTop: 8 }} onClick={() => onChange([...cards, { titulo: 'Novo card', texto: '', midia: 'maquinario', botoes: '' }])}>+ Card</button>}
+    </div>
+  );
 }
 
 const ST_COR: Record<string, string> = { 'reunião agendada': 'rA', 'com vendedor': 'rA', respondeu: 'rC', 'opt-out': 'rD', 'fora da régua': 'rD', 'concluiu sem resposta': 'neutro', 'em régua': 'neutro' };
