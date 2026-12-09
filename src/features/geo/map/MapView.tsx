@@ -7,6 +7,7 @@ import { MACHINES, ROUTES, T0, type SimResult } from '../lib/sim';
 import { registerProtocols } from '../lib/tiles';
 import { getState, set, subscribe, type State, type View } from '../store';
 import { getSim } from '../sim-cache';
+import { brl, produtorById, produtores, RATING_COR } from '../lib/produtores';
 
 /* Registro dos mapas montados, para sincronizar câmera no split e voar até seleções. */
 const maps = new Map<'left' | 'right', MLMap>();
@@ -18,6 +19,12 @@ export function flyToField(id: string) {
   m.fitBounds([[f.bbox[0], f.bbox[1]], [f.bbox[2], f.bbox[3]]], { padding: { top: 80, bottom: 160, left: getState().sidebar ? 340 : 80, right: 400 }, duration: 700, maxZoom: 16 });
 }
 export function flyTo(center: [number, number], zoom = 14.5) { maps.get('left')?.flyTo({ center, zoom, duration: 700 }); }
+/** Seleciona um produtor ou empresa: abre o score e o teto de crédito no inspetor e voa até a fazenda (ou o município). */
+export function selecionarProdutor(id: string) {
+  const p = produtorById(id); if (!p) return;
+  set({ selection: { type: 'producer', id } });
+  maps.get('left')?.flyTo({ center: p.farm ? p.farm.center : p.at, zoom: p.farm ? 12.4 : 10.5, pitch: 0, bearing: 0, duration: 2200, essential: true });
+}
 export function zoomBy(d: number) { const m = maps.get('left'); m?.easeTo({ zoom: m.getZoom() + d, duration: 200 }); }
 export function resetNorth() { maps.get('left')?.easeTo({ bearing: 0, pitch: getState().terrain ? 60 : 0, duration: 300 }); }
 
@@ -85,7 +92,7 @@ function style(v: View, s: State): StyleSpecification {
       machines: { type: 'geojson', data: machinesGeo(getSim(), s.time) },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#0B0C0E' } },
+      { id: 'bg', type: 'background', paint: { 'background-color': '#1F2B1F' } },
       { id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': 1, 'raster-saturation': -0.25, 'raster-brightness-max': 0.85 } },
       { id: 'hillshade', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.25, 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#000000' } },
       { id: 'idx', type: 'raster', source: 'idx', paint: { 'raster-opacity': 0.95, 'raster-fade-duration': 120 } },
@@ -135,6 +142,7 @@ function applySelection(m: MLMap, sel: State['selection'], h: SelHold) {
   h.cur = null;
   if (!sel) return;
   const map = { field: ['fields', FIELDS.findIndex((f) => f.id === sel.id)], machine: ['machines', MACHINES.findIndex((x) => x.id === sel.id)], route: ['routes', ROUTES.findIndex((r) => r.id === sel.id)], poi: ['pois', POIS.findIndex((p) => p.id === sel.id)] } as const;
+  if (sel.type === 'producer') return;
   const [src, id] = map[sel.type];
   if (id >= 0) { m.setFeatureState({ source: src, id }, { selected: true }); h.cur = { src, id }; }
 }
@@ -148,11 +156,12 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
     const m = new maplibregl.Map({
       container: el.current!, style: style(v0, s0), attributionControl: BASE_URL ? { compact: true } : false,
       center: other?.getCenter() ?? [-55.768, -12.527], zoom: other?.getZoom() ?? 13.4, pitch: other?.getPitch() ?? 0, bearing: other?.getBearing() ?? 0,
-      minZoom: 10, maxZoom: 18.5, maxBounds: [[-56.4, -13.5], [-55.2, -12.1]], fadeDuration: 0, maxPitch: 75,
+      minZoom: 3.5, maxZoom: 18.5, maxBounds: [[-76, -35], [-32, 7]], fadeDuration: 0, maxPitch: 75,
     });
     maps.set(side, m);
     let prev: { v: View; s: State } | undefined;
     let markers: maplibregl.Marker[] = [];
+    const prodMarkers: maplibregl.Marker[] = [];
     const hold: SelHold = { cur: null };
 
     // 'style.load' chega antes de 'load' (que espera todos os tiles): o HUD responde desde o primeiro quadro
@@ -169,6 +178,17 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
       });
       const toggleLabels = () => markers.forEach((mk) => { mk.getElement().style.display = m.getZoom() >= 13.2 && getState()[side].layer !== 'logistica' ? '' : 'none'; });
       m.on('zoom', toggleLabels); toggleLabels();
+      // produtores e empresas: pino com rating e teto de crédito; clique abre o score no inspetor
+      if (side === 'left') for (const p of produtores()) {
+        const d = document.createElement('button');
+        d.type = 'button'; d.className = 'geo-prod'; d.dataset.id = p.id;
+        d.setAttribute('aria-label', `${p.nome}: rating ${p.credito.rating}, teto ${brl(p.credito.teto)}`);
+        d.innerHTML = `<span class="geo-prod-r" style="background:${RATING_COR[p.credito.rating]}">${p.credito.rating}</span><span class="geo-prod-n">${p.nome}</span><span class="geo-prod-v">${p.credito.teto ? brl(p.credito.teto) : 'sem oferta'}</span>`;
+        d.addEventListener('click', (ev) => { ev.stopPropagation(); selecionarProdutor(p.id); });
+        prodMarkers.push(new maplibregl.Marker({ element: d, anchor: 'bottom' }).setLngLat(p.at).addTo(m));
+      }
+      const marcarProd = () => { const s = getState(); prodMarkers.forEach((mk) => { const el = mk.getElement(); el.dataset.sel = String(s.selection?.type === 'producer' && s.selection.id === el.dataset.id); }); };
+      subscribe(marcarProd); marcarProd();
     });
 
     // clique: máquina > rota > armazém > talhão

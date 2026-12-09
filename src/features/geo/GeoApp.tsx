@@ -4,6 +4,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { MapView, resetNorth, zoomBy } from './map/MapView';
 import { getState, set, setLeft, useStore, type LayerId } from './store';
 import { Sidebar } from './hud/Sidebar';
+import { BuscaProdutor } from './hud/BuscaProdutor';
 import { LayerDock } from './hud/LayerDock';
 import { Inspector } from './hud/Inspector';
 import { Timeline, stepTimeline } from './hud/Timeline';
@@ -83,6 +84,7 @@ export function GeoApp() {
 
         <div className="pointer-events-none absolute inset-0 z-20">
           <div className="pointer-events-none absolute top-3 flex justify-center" style={{ left: L, right: R + 56 }}><LayerDock compact={compact} /></div>
+          {!touring && <div className="pointer-events-none absolute flex justify-center" style={{ left: L, right: R + 56, top: 62 }}><BuscaProdutor /></div>}
           <div className="pointer-events-auto absolute" style={{ left: L, bottom: 124 }}><Legend side="left" /></div>
           {split && <div className="pointer-events-auto absolute" style={{ right: R, bottom: 124 }}><Legend side="right" /></div>}
           <div className="absolute flex flex-col items-end gap-2" style={{ right: R, top: 12 }}>

@@ -86,3 +86,11 @@
 @keyframes geo-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes geo-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 .geo-rise { animation: geo-rise .35s var(--ease-snap) both; }
+
+/* Pino de produtor/empresa: rating + nome + teto de crédito */
+.geo-prod { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border-radius: 9999px; background: rgba(11, 12, 14, .82); border: 1px solid rgba(255, 255, 255, .14); color: #ECEDEF; font: 500 11px/1.2 Inter, system-ui, sans-serif; white-space: nowrap; cursor: pointer; backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(0, 0, 0, .45); transition: transform .15s, border-color .15s; }
+.geo-prod:hover, .geo-prod:focus-visible { transform: translateY(-2px); border-color: rgba(255, 255, 255, .4); outline: none; }
+.geo-prod[data-sel="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 2px rgba(155, 225, 93, .35), 0 4px 14px rgba(0, 0, 0, .45); }
+.geo-prod-r { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 9999px; color: #0B0C0E; font-weight: 700; font-size: 10px; }
+.geo-prod-n { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.geo-prod-v { color: #9BE15D; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; }

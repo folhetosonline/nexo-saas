@@ -5,7 +5,7 @@ export { lastClear };
 import { T0 } from './lib/sim';
 
 export type LayerId = 'satelite' | 'colheita' | 'relevo' | 'logistica' | 'uso';
-export type Selection = { type: 'field' | 'machine' | 'route' | 'poi'; id: string } | null;
+export type Selection = { type: 'field' | 'machine' | 'route' | 'poi' | 'producer'; id: string } | null;
 export type View = { layer: LayerId; index: IndexId; yieldYear: number; usoAno: number };
 export type Filtros = { tipo: '' | 'produtor' | 'instituicao'; culturas: number[]; uf: string; areaMin: number };
 

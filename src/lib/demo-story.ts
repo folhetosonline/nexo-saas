@@ -5,6 +5,7 @@
 import { DEFAULT_WEIGHTS, DIMENSIONS, producerScore, rating, regionalScore, type Dim } from './engines/score';
 import { icpFit } from './engines/icp';
 import { CONSORCIO_PADRAO, simularConsorcio } from './engines/consorcio';
+import { creditoProdutor } from './engines/credito';
 import { DEMO_MUNIS, complaintsByTopic, demoProducers } from './demo-data';
 
 export function demoStory() {
@@ -15,7 +16,8 @@ export function demoStory() {
   const producers = demoProducers().map((p) => {
     const muni = ranking.find((r) => r.ibge === p.ibge)!;
     const score = producerScore(muni.score, p.own, p.carStatus);
-    return { ...p, muni, score, rating: rating(score), fit: icpFit({ type: 'produtor', areaHa: p.areaHa, culture: p.culture, uf: muni.uf, carStatus: p.carStatus }, muni.score) };
+    const credito = creditoProdutor({ agrosense: score, clima: muni.idx.clima, solo: p.solo, areaHa: p.areaHa, carStatus: p.carStatus, necessidades: p.necessidades });
+    return { ...p, muni, score, rating: rating(score), credito, fit: icpFit({ type: 'produtor', areaHa: p.areaHa, culture: p.culture, uf: muni.uf, carStatus: p.carStatus }, muni.score) };
   });
   const aurora = producers.find((p) => p.mapFarm === 'aurora')!;
   const pipeline = producers.reduce((s, p) => s + p.value, 0);

@@ -61,7 +61,7 @@ export function registerProtocols() {
       if (inF) { const v = ndvi(lon, lat, last); const k = (v - 0.15) / 0.75; return [118 - 70 * k + t * 14, 96 - 10 * k + t * 12, 70 - 40 * k + t * 8, 255]; }
       if (big > 0.62) return [64 + t * 20, 74 + t * 18, 48 + t * 10, 255]; // pastagem
       return [30 + t * 18, 46 + t * 20, 30 + t * 12, 255]; // mata/cerrado
-    }, z < 13 ? 2 : 1) };
+    }, z < 11 ? 4 : z < 13 ? 2 : 1) };
   });
 
   // Uso do solo simulado nas cores do MapBiomas: soja nos talhões, pastagem e vegetação nativa fora
@@ -73,7 +73,7 @@ export function registerProtocols() {
       if (w > 0.78) return USO.agua;
       if (big > 0.62) return USO.pasto;
       return fbm(lon * 300, lat * 300, 37, 2) > 0.5 ? USO.mata : USO.cerrado;
-    }, z < 13 ? 2 : 1) };
+    }, z < 11 ? 4 : z < 13 ? 2 : 1) };
   });
 
   // Índices de satélite por data (com nuvens nas datas nubladas)

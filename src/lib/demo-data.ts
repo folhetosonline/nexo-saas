@@ -3,7 +3,8 @@
  * e o modo apresentação do mapa lê daqui, então os números da demo e do app são sempre os mesmos.
  * Tudo aqui é marcado como exemplo (isSample) e é substituído por dados reais pelos crons.
  */
-import { farmArea, farmGeo, farmNdviScore } from '../features/geo/lib/data';
+import { farmArea, farmDeclividade, farmGeo, farmNdviScore } from '../features/geo/lib/data';
+import type { CategoriaId, Solo } from './engines/credito';
 
 export type Dims = { comex: number; endiv: number; inad: number; sat: number; clima: number; jur: number };
 /** Municípios-foco do ICP: [IBGE, nome, UF, lat, lon, índices de exemplo 0–100]. */
@@ -21,15 +22,15 @@ export const DEMO_MUNIS: [number, string, string, number, number, Dims][] = [
   [5107040, 'Primavera do Leste', 'MT', -15.56, -54.296, { comex: 79, endiv: 44, inad: 48, sat: 80, clima: 70, jur: 41 }],
 ];
 
-export type DemoProducer = { name: string; ibge: number; culture: string; areaHa: number; carStatus: string; stage: string; own: { ndvi: number; div: number; jur: number }; note: string; value: number; mapFarm?: string; geo?: ReturnType<typeof farmGeo> };
+export type DemoProducer = { name: string; ibge: number; culture: string; areaHa: number; carStatus: string; stage: string; own: { ndvi: number; div: number; jur: number }; note: string; value: number; solo: Solo; necessidades: CategoriaId[]; mapFarm?: string; geo?: ReturnType<typeof farmGeo> };
 /** Produtores de exemplo. As duas fazendas que existem no mapa tiram área e NDVI do próprio mapa. */
 export const demoProducers = (): DemoProducer[] => [
-  { name: 'Agropecuária Santa Aurora (exemplo)', ibge: 5107925, culture: 'Soja/milho', areaHa: farmArea('aurora'), carStatus: 'ativo', stage: 'proposta', own: { ndvi: farmNdviScore('aurora'), div: 70, jur: 90 }, note: 'Comentou sobre corte do Moderfrota em post de cooperativa', value: 3_000_000, mapFarm: 'aurora', geo: farmGeo('aurora') },
-  { name: 'Fazenda Boa Vereda (exemplo)', ibge: 5105259, culture: 'Soja/milho', areaHa: farmArea('vereda'), carStatus: 'ativo', stage: 'qualificada', own: { ndvi: farmNdviScore('vereda'), div: 66, jur: 85 }, note: 'Procura silo e colheitadeira para a safra 27/28', value: 2_000_000, mapFarm: 'vereda', geo: farmGeo('vereda') },
-  { name: 'Grupo Chapadão Verde (exemplo)', ibge: 2919553, culture: 'Algodão', areaHa: 2900, carStatus: 'ativo', stage: 'pesquisa', own: { ndvi: 77, div: 48, jur: 70 }, note: 'Reclamou de exigência de hipoteca em vídeo público', value: 0 },
-  { name: 'Sítio Três Irmãos (exemplo)', ibge: 4104808, culture: 'Soja/milho', areaHa: 420, carStatus: 'ativo', stage: 'qualificada', own: { ndvi: 84, div: 78, jur: 95 }, note: 'Pediu simulação de trator na feira', value: 1_000_000 },
-  { name: 'Agrícola Serra do Balsas (exemplo)', ibge: 2101400, culture: 'Soja/milho', areaHa: 1800, carStatus: 'pendente', stage: 'pesquisa', own: { ndvi: 70, div: 55, jur: 64 }, note: 'CAR pendente de análise', value: 0 },
-  { name: 'Fazenda Planalto Cristal (exemplo)', ibge: 5206206, culture: 'Soja/milho', areaHa: 780, carStatus: 'ativo', stage: 'ganha', own: { ndvi: 83, div: 74, jur: 92 }, note: 'Pivô novo, precisa de pulverizador', value: 1_000_000 },
+  { name: 'Agropecuária Santa Aurora (exemplo)', ibge: 5107925, culture: 'Soja/milho', areaHa: farmArea('aurora'), carStatus: 'ativo', stage: 'proposta', own: { ndvi: farmNdviScore('aurora'), div: 70, jur: 90 }, note: 'Comentou sobre corte do Moderfrota em post de cooperativa', value: 3_000_000, solo: { classe: 'Latossolo Vermelho-Amarelo', declivPct: farmDeclividade('aurora'), consolidadaPct: 97 }, necessidades: ['maquinario', 'silos', 'frota'], mapFarm: 'aurora', geo: farmGeo('aurora') },
+  { name: 'Fazenda Boa Vereda (exemplo)', ibge: 5105259, culture: 'Soja/milho', areaHa: farmArea('vereda'), carStatus: 'ativo', stage: 'qualificada', own: { ndvi: farmNdviScore('vereda'), div: 66, jur: 85 }, note: 'Procura silo e colheitadeira para a safra 27/28', value: 2_000_000, solo: { classe: 'Latossolo Vermelho', declivPct: farmDeclividade('vereda'), consolidadaPct: 94 }, necessidades: ['silos', 'maquinario', 'armazem'], mapFarm: 'vereda', geo: farmGeo('vereda') },
+  { name: 'Grupo Chapadão Verde (exemplo)', ibge: 2919553, culture: 'Algodão', areaHa: 2900, carStatus: 'ativo', stage: 'pesquisa', own: { ndvi: 77, div: 48, jur: 70 }, note: 'Reclamou de exigência de hipoteca em vídeo público', value: 0, solo: { classe: 'Latossolo Amarelo', declivPct: 1.8, consolidadaPct: 91 }, necessidades: ['maquinario', 'aviao', 'armazem', 'frota', 'energia'] },
+  { name: 'Sítio Três Irmãos (exemplo)', ibge: 4104808, culture: 'Soja/milho', areaHa: 420, carStatus: 'ativo', stage: 'qualificada', own: { ndvi: 84, div: 78, jur: 95 }, note: 'Pediu simulação de trator na feira', value: 1_000_000, solo: { classe: 'Latossolo Vermelho', declivPct: 5.5, consolidadaPct: 99 }, necessidades: ['maquinario'] },
+  { name: 'Agrícola Serra do Balsas (exemplo)', ibge: 2101400, culture: 'Soja/milho', areaHa: 1800, carStatus: 'pendente', stage: 'pesquisa', own: { ndvi: 70, div: 55, jur: 64 }, note: 'CAR pendente de análise', value: 0, solo: { classe: 'Neossolo Quartzarênico', declivPct: 3.2, consolidadaPct: 68 }, necessidades: ['reforma', 'pavimentacao'] },
+  { name: 'Fazenda Planalto Cristal (exemplo)', ibge: 5206206, culture: 'Soja/milho', areaHa: 780, carStatus: 'ativo', stage: 'ganha', own: { ndvi: 83, div: 74, jur: 92 }, note: 'Pivô novo, precisa de pulverizador', value: 1_000_000, solo: { classe: 'Latossolo Vermelho-Amarelo', declivPct: 4.1, consolidadaPct: 95 }, necessidades: ['maquinario', 'irrigacao'] },
 ];
 
 export const DEMO_INSTITUTIONS: [string, number, number, string, number][] = [

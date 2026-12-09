@@ -10,6 +10,8 @@ import { set, useStore } from '../store';
 import { YEARS } from './LayerDock';
 import { Section, Spark, Stat, toast } from './ui';
 import { CLASSES } from '@/lib/sat/mapbiomas-classes';
+import { produtorById } from '../lib/produtores';
+import { ProducerPanel } from './Credito';
 
 const STATUS_COLOR: Record<Status, string> = { colhendo: '#9BE15D', 'em rota': '#5AB8F2', retornando: '#5AB8F2', carregando: '#ECEDEF', descarregando: '#ECEDEF', 'na fila': '#F2665A', 'aguardando caminhão': '#F2665A', parado: '#8A8F98' };
 const fmtDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
@@ -18,8 +20,8 @@ const fmtDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString
 export const Inspector = memo(function Inspector() {
   const sel = useStore((s) => s.selection);
   if (!sel) return null;
-  const title = sel.type === 'field' ? fieldById(sel.id)?.name : sel.type === 'machine' ? MACHINES.find((m) => m.id === sel.id)?.name : sel.type === 'route' ? ROUTES.find((r) => r.id === sel.id)?.name : POIS.find((p) => p.id === sel.id)?.name;
-  const kind = { field: 'Talhão', machine: 'Máquina', route: 'Rota', poi: 'Ponto logístico' }[sel.type];
+  const title = sel.type === 'field' ? fieldById(sel.id)?.name : sel.type === 'machine' ? MACHINES.find((m) => m.id === sel.id)?.name : sel.type === 'route' ? ROUTES.find((r) => r.id === sel.id)?.name : sel.type === 'producer' ? produtorById(sel.id)?.nome : POIS.find((p) => p.id === sel.id)?.name;
+  const kind = { field: 'Talhão', machine: 'Máquina', route: 'Rota', poi: 'Ponto logístico', producer: 'Produtor · crédito' }[sel.type];
   return (
     <aside key={sel.type + sel.id} className="hud geo-slide pointer-events-auto absolute bottom-[40px] right-3 top-3 z-20 flex w-[380px] flex-col overflow-hidden" aria-label={`Inspetor: ${title}`}>
       <header className="flex items-start gap-2 px-4 pb-3 pt-3.5">
@@ -31,6 +33,7 @@ export const Inspector = memo(function Inspector() {
         {sel.type === 'machine' && <MachinePanel id={sel.id} />}
         {sel.type === 'route' && <RoutePanel id={sel.id} />}
         {sel.type === 'poi' && <PoiPanel id={sel.id} />}
+        {sel.type === 'producer' && <ProducerPanel id={sel.id} />}
       </div>
     </aside>
   );

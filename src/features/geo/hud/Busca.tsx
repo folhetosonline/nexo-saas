@@ -3,7 +3,8 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { Building2, MapPin, Sprout, Square, UserPlus, X, SlidersHorizontal } from 'lucide-react';
 import { FARMS, FIELDS } from '../lib/data';
 import { getState, set, setLeft, useStore, type Filtros } from '../store';
-import { flyTo, flyToField } from '../map/MapView';
+import { flyTo, flyToField, selecionarProdutor } from '../map/MapView';
+import { produtores } from '../lib/produtores';
 import { CLASSES, CULTURAS_FILTRO, classesPorTermo } from '@/lib/sat/mapbiomas-classes';
 import { demoProducers, DEMO_MUNIS, DEMO_INSTITUTIONS } from '@/lib/demo-data';
 
@@ -19,6 +20,7 @@ const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 const UFS = ['MT', 'GO', 'MS', 'BA', 'MA', 'PI', 'TO', 'PR', 'RS', 'SP', 'MG'];
 const AREAS = [0, 500, 1000, 3000];
 const ativo = (f: Filtros) => !!(f.tipo || f.culturas.length || f.uf || f.areaMin);
+const produtorDaConta = (name: string) => produtores().find((p) => sem(name).includes(sem(p.nome)));
 const farmDaConta = (name: string) => FARMS.find((f) => sem(name).includes(sem(f.nexoAccount)) || sem(name).includes(sem(f.name)));
 
 /** Fallback sem servidor (prévia): mesma busca sobre os dados de exemplo. */
@@ -109,7 +111,7 @@ export const ResultadosBusca = memo(function ResultadosBusca() {
       {res.contas.length > 0 && <><H>Contas ({res.contas.length})</H>
         {res.contas.slice(0, 8).map((c, i) => { const farm = farmDaConta(c.name); return (
           <div key={c.id ?? i} className="group relative">
-            <button className={row} onClick={() => farm && flyTo(farm.center, 12.6)} title={farm ? 'Ir para a fazenda no mapa' : undefined}>
+            <button className={row} onClick={() => { const pr = produtorDaConta(c.name); if (pr) selecionarProdutor(pr.id); else if (farm) flyTo(farm.center, 12.6); }} title="Ver no mapa, com score e teto de crédito">
               <Building2 size={14} className="shrink-0 text-fg-3" />
               <span className="min-w-0 flex-1"><span className="block truncate">{c.name}</span><span className="block truncate text-2xs text-fg-3">{[c.culture, c.municipio && `${c.municipio}/${c.uf}`, c.areaHa && `${Math.round(c.areaHa).toLocaleString('pt-BR')} ha`].filter(Boolean).join(' · ')}</span></span>
               {farm && <MapPin size={12} className="shrink-0 text-accent" />}

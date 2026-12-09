@@ -139,3 +139,16 @@ export function farmNdvi(farmId: string) {
 }
 /** "NDVI hist. (0–100)" da conta no CRM: NDVI 0,20 → 0 e 0,85 → 100. */
 export const farmNdviScore = (farmId: string) => Math.round(Math.max(0, Math.min(1, (farmNdvi(farmId) - 0.2) / 0.65)) * 100);
+
+/** Declividade média (%) da fazenda, medida no MDE do mapa: define mecanização e risco de erosão no score de solo. */
+export function farmDeclividade(farmId: string) {
+  const fs = FIELDS.filter((f) => f.farmId === farmId), d = 0.0003; // ~33 m
+  let soma = 0, n = 0;
+  for (const f of fs) for (let i = 0; i < 25; i++) {
+    const lon = f.bbox[0] + ((i % 5) + 0.5) / 5 * (f.bbox[2] - f.bbox[0]), lat = f.bbox[1] + (Math.floor(i / 5) + 0.5) / 5 * (f.bbox[3] - f.bbox[1]);
+    const dx = (elevation(lon + d, lat) - elevation(lon - d, lat)) / (2 * d * 111320 * Math.cos((lat * Math.PI) / 180));
+    const dy = (elevation(lon, lat + d) - elevation(lon, lat - d)) / (2 * d * 110540);
+    soma += Math.hypot(dx, dy) * 100; n++;
+  }
+  return Math.round((soma / n) * 10) / 10;
+}
