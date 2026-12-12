@@ -56,7 +56,8 @@ export type Panorama = { fonte: typeof FONTE_CAR; consultadoEm: string; brasil: 
 export async function panoramaBrasil(): Promise<Panorama> {
   const res = await emLotes(UFS, 6, (uf) => contarUf(uf));
   const ufs: Panorama['ufs'] = [], faltando: Panorama['faltando'] = [];
-  res.forEach((r, i) => (r.status === 'fulfilled' ? ufs.push({ uf: UFS[i], ...r.value }) : faltando.push({ uf: UFS[i], erro: String(r.reason instanceof Error ? r.reason.message : r.reason) })));
+  const msg = (e: unknown) => e instanceof Error ? e.message + (e.cause instanceof Error ? ` (${e.cause.message})` : '') : String(e);
+  res.forEach((r, i) => (r.status === 'fulfilled' ? ufs.push({ uf: UFS[i], ...r.value }) : faltando.push({ uf: UFS[i], erro: msg(r.reason) })));
   const brasil = ufs.reduce<Contagem>((a, x) => ({ pequeno: a.pequeno + x.pequeno, medio: a.medio + x.medio, grande: a.grande + x.grande, total: a.total + x.total }), { pequeno: 0, medio: 0, grande: 0, total: 0 });
   return { fonte: FONTE_CAR, consultadoEm: new Date().toISOString(), brasil, ufs: ufs.sort((a, b) => b.total - a.total), faltando };
 }

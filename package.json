@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx scripts/dados-censo.mts && next build",
     "start": "next start",
     "lint": "tsc --noEmit",
     "test": "vitest run",
@@ -12,7 +12,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.mts",
     "db:seed": "tsx scripts/seed.mts && tsx scripts/seed-meridian.mts",
-    "vercel-build": "tsx scripts/migrate.mts && tsx scripts/seed.mts && tsx scripts/seed-meridian.mts && next build"
+    "vercel-build": "tsx scripts/migrate.mts && tsx scripts/seed.mts && tsx scripts/seed-meridian.mts && tsx scripts/dados-censo.mts && next build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
@@ -41,6 +41,7 @@
     "@types/react-dom": "19.1.11",
     "drizzle-kit": "0.31.11",
     "esbuild": "^0.25.10",
+    "pdfjs-dist": "^4.10.38",
     "tailwindcss": "^4.3.5",
     "tsx": "4.20.6",
     "typescript": "5.9.3",

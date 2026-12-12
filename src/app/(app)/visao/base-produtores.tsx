@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-type Cont = { pequeno: number; medio: number; grande: number; total: number };
-type Resp = { fonte: { nome: string; url: string }; consultadoEm: string; brasil: Cont; ufs: ({ uf: string } & Cont)[]; faltando: { uf: string }[] };
+type Cont = { pequeno: number; medio: number; grande: number; total: number; semArea?: number };
+type Resp = { tipo: 'car' | 'censo'; unidade: string; fonte: { nome: string; url: string; urlMf?: string }; consultadoEm: string; brasil: Cont; ufs: ({ uf: string } & Cont)[]; faltando: { uf: string }[] };
 
 const n = (v: number) => v.toLocaleString('pt-BR');
 const pct = (v: number, t: number) => (t ? `${((v / t) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '');
@@ -26,14 +26,18 @@ export function BaseProdutores() {
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <h2>Base de produtores rurais do Brasil, por porte</h2>
-      <p className="muted" style={{ marginTop: -4 }}>Imóveis rurais inscritos no Cadastro Ambiental Rural, classificados pelo tamanho em módulos fiscais (Lei 8.629/1993). Dados reais e públicos, atualizados uma vez por dia.</p>
+      <p className="muted" style={{ marginTop: -4 }}>
+        {d?.tipo === 'censo'
+          ? 'Estabelecimentos agropecuários do Censo Agropecuário 2017 (IBGE), classificados pelo módulo fiscal de cada município (INCRA): pequeno até 4 módulos, médio de 4 a 15, grande acima de 15 (Lei 8.629/1993). Dados reais e oficiais.'
+          : 'Imóveis rurais inscritos no Cadastro Ambiental Rural, classificados pelo tamanho em módulos fiscais (Lei 8.629/1993). Dados reais e públicos, atualizados uma vez por dia.'}
+      </p>
       <div className="grid g4" style={{ marginTop: 10 }}>
         {PORTES.map(([k, l, f, c]) => (
           <div key={k} className="card kpi" style={{ borderTop: `3px solid ${c}` }}>
             <span>{l}</span><b>{b ? n(b[k]) : erro ? '–' : '…'}</b><small>{f}{b ? ` · ${pct(b[k], b.total)}` : ''}</small>
           </div>
         ))}
-        <div className="card kpi hi"><span>Total na base</span><b>{b ? n(b.total) : erro ? '–' : '…'}</b><small>imóveis rurais (sem cancelados)</small></div>
+        <div className="card kpi hi"><span>Total na base</span><b>{b ? n(b.total) : erro ? '–' : '…'}</b><small>{d?.tipo === 'censo' ? `estabelecimentos${b?.semArea ? `, com ${n(b.semArea)} sem área` : ''}` : 'imóveis rurais (sem cancelados)'}</small></div>
       </div>
       {erro && <p className="muted" style={{ marginTop: 10 }}>Não foi possível consultar o SICAR agora ({erro}). O contador tenta de novo na próxima visita.</p>}
       {d && (
@@ -45,10 +49,17 @@ export function BaseProdutores() {
           {d.faltando.length > 0 && <p className="muted">Sem resposta do SICAR nesta consulta: {d.faltando.map((x) => x.uf).join(', ')}.</p>}
         </details>
       )}
-      <p className="muted" style={{ marginTop: 10, fontSize: 12 }}>
-        Fonte: <a href="https://www.car.gov.br/publico/imoveis/index" target="_blank" rel="noreferrer">SICAR, Cadastro Ambiental Rural (Serviço Florestal Brasileiro)</a>, imóveis do tipo rural (IRU).
-        {d && ` Consultado em ${new Date(d.consultadoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`} Um produtor pode ter mais de um imóvel no CAR.
-      </p>
+      {d?.tipo === 'censo' ? (
+        <p className="muted" style={{ marginTop: 10, fontSize: 12 }}>
+          Fontes: <a href={d.fonte.url} target="_blank" rel="noreferrer">IBGE, Censo Agropecuário 2017, tabela 6754</a> e <a href={d.fonte.urlMf} target="_blank" rel="noreferrer">INCRA, módulo fiscal por município</a>.
+          Faixas de área que cruzam o limite de 4 ou 15 módulos são divididas em proporção. O CAR ao vivo (SICAR) não respondeu, por isso o painel mostra o Censo.
+        </p>
+      ) : (
+        <p className="muted" style={{ marginTop: 10, fontSize: 12 }}>
+          Fonte: <a href="https://www.car.gov.br/publico/imoveis/index" target="_blank" rel="noreferrer">SICAR, Cadastro Ambiental Rural (Serviço Florestal Brasileiro)</a>, imóveis do tipo rural (IRU).
+          {d && ` Consultado em ${new Date(d.consultadoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`} Um produtor pode ter mais de um imóvel no CAR.
+        </p>
+      )}
     </div>
   );
 }

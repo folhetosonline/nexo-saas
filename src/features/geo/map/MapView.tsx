@@ -89,6 +89,23 @@ async function carregarCar(m: MLMap) {
   }
 }
 
+/** Camada de municípios com os dados reais do Censo Agro 2017 + módulo fiscal (gerada no build em /dados). */
+let censoGeo: GeoJSON.FeatureCollection | null = null;
+async function carregarCenso(m: MLMap) {
+  try {
+    if (!censoGeo) {
+      const r = await fetch('/dados/censo-municipios.json'); if (!r.ok) return;
+      const j = (await r.json()) as { colunas: string[]; rows: (string | number)[][] };
+      censoGeo = { type: 'FeatureCollection', features: j.rows.map((row, i) => {
+        const o = Object.fromEntries(j.colunas.map((c, k) => [c, row[k]])) as Record<string, number> & { nome: string; uf: string };
+        const area = o.areaPequeno + o.areaMedio + o.areaGrande;
+        return { type: 'Feature', id: i, geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: { ...o, pctAreaGrande: area ? o.areaGrande / area : 0 } };
+      }) };
+    }
+    (m.getSource('censo') as GeoJSONSource | undefined)?.setData(censoGeo);
+  } catch { /* sem a camada no build */ }
+}
+
 const idxTiles = (v: View, date: string, live = getState().live.sat) => [live ? `/api/sat/tile/${v.index}/${date}/{z}/{x}/{y}` : `nexo-idx://{z}/{x}/{y}?i=${v.index}&d=${date}`];
 /** Fundo: satélite do Google quando ligado, senão URL própria ou a base simulada. */
 function baseSource(google: string | null) {
@@ -126,6 +143,7 @@ function style(v: View, s: State): StyleSpecification {
       pois: { type: 'geojson', data: poisGeo },
       machines: { type: 'geojson', data: machinesGeo(getSim(), s.time) },
       car: { type: 'geojson', data: fc([]) as GeoJSON.FeatureCollection, attribution: 'Imóveis rurais: SICAR/CAR (SFB)' },
+      censo: { type: 'geojson', data: fc([]) as GeoJSON.FeatureCollection, attribution: 'Municípios: IBGE Censo Agro 2017 e INCRA' },
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#1F2B1F' } },
@@ -138,6 +156,10 @@ function style(v: View, s: State): StyleSpecification {
       { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.85 } },
       { id: 'fields-fill', type: 'fill', source: 'fields', paint: { 'fill-color': '#9BE15D', 'fill-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 0.08, ['boolean', ['feature-state', 'hover'], false], 0.05, 0] } },
       { id: 'fields-line', type: 'line', source: 'fields', paint: { 'line-color': ['case', ['boolean', ['feature-state', 'selected'], false], '#9BE15D', '#ECEDEF'], 'line-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.55], 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 2.5, 1.1] } },
+      { id: 'censo', type: 'circle', source: 'censo', maxzoom: CAR_ZOOM, paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['*', 0.045, ['sqrt', ['get', 'total']]], 7, ['*', 0.16, ['sqrt', ['get', 'total']]], 10, ['*', 0.4, ['sqrt', ['get', 'total']]]],
+        'circle-color': ['interpolate', ['linear'], ['get', 'pctAreaGrande'], 0, '#9BE15D', 0.4, '#F5B544', 0.8, '#F2665A'],
+        'circle-opacity': 0.55, 'circle-stroke-color': '#0B0C0E', 'circle-stroke-width': 0.6 } },
       { id: 'car-fill', type: 'fill', source: 'car', minzoom: CAR_ZOOM, paint: { 'fill-color': CAR_COR, 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.32, 0.14] } },
       { id: 'car-line', type: 'line', source: 'car', minzoom: CAR_ZOOM, paint: { 'line-color': CAR_COR, 'line-width': 1.2, 'line-opacity': 0.9 } },
       { id: 'routes-casing', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0B0C0E', 'line-width': 7, 'line-opacity': 0.7 } },
@@ -232,6 +254,9 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
 
     // imóveis reais do CAR: carregam ao parar o mapa (só no principal, para não consultar duas vezes)
     if (side === 'left') { m.on('moveend', () => void carregarCar(m)); m.once('idle', () => void carregarCar(m)); }
+    m.once('style.load', () => void carregarCenso(m));
+    m.on('mouseenter', 'censo', () => { m.getCanvas().style.cursor = 'pointer'; });
+    m.on('mouseleave', 'censo', () => { m.getCanvas().style.cursor = ''; });
     const carPop = new maplibregl.Popup({ closeButton: false, closeOnClick: true, className: 'geo-car-pop', maxWidth: '260px' });
     let carHover: number | null = null;
     m.on('mousemove', 'car-fill', (e) => {
@@ -245,6 +270,22 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
     m.on('click', (e) => {
       const car = m.queryRenderedFeatures(e.point, { layers: ['car-fill'] })[0];
       const outro = m.queryRenderedFeatures(e.point, { layers: ['machines', 'routes', 'pois', 'fields-fill'].filter((l) => m.getLayoutProperty(l, 'visibility') !== 'none') })[0];
+      const mun = !car && !outro ? m.queryRenderedFeatures(e.point, { layers: ['censo'] })[0] : undefined;
+      if (mun) {
+        const p = mun.properties as Record<string, number> & { nome: string; uf: string };
+        const fmt = (v: number) => Math.round(v).toLocaleString('pt-BR');
+        const area = p.areaPequeno + p.areaMedio + p.areaGrande || 1;
+        const div = document.createElement('div');
+        div.innerHTML = '<b></b><div class="geo-car-l"></div><div class="geo-car-l"></div><div class="geo-car-l"></div><div class="geo-car-l"></div><div class="geo-car-f">Fonte: IBGE, Censo Agropecuário 2017, e INCRA (módulo fiscal)</div>';
+        const [b, l1, l2, l3, l4] = div.children as unknown as HTMLElement[];
+        b.textContent = `${p.nome} (${p.uf})`;
+        l1.textContent = `${fmt(p.total)} estabelecimentos · módulo fiscal ${p.mf} ha`;
+        l2.textContent = `Pequenos: ${fmt(p.pequeno)} (${Math.round((p.areaPequeno / area) * 100)}% da área)`;
+        l3.textContent = `Médios: ${fmt(p.medio)} (${Math.round((p.areaMedio / area) * 100)}% da área)`;
+        l4.textContent = `Grandes: ${fmt(p.grande)} (${Math.round((p.areaGrande / area) * 100)}% da área)`;
+        carPop.setLngLat(e.lngLat).setDOMContent(div).addTo(m);
+        return;
+      }
       if (car && !outro) {
         const p = car.properties as { cod: string; area: number; mf: number; porte: string; municipio: string; status: string };
         const porte = p.porte === 'pequeno' ? 'Pequeno porte' : p.porte === 'medio' ? 'Médio porte' : 'Grande porte';

@@ -46,6 +46,7 @@ function CarLegenda() {
     <div className="mt-2 border-t border-white/10 pt-2">
       <div className="mb-1 flex items-baseline justify-between text-xs"><span className="font-medium text-fg">Imóveis rurais (CAR real)</span><span className="text-2xs text-fg-3">SICAR</span></div>
       <ul className="grid gap-0.5">{PORTE_COR.map(([c, l, f, k]) => <li key={k} className="flex items-center gap-1.5 text-2xs text-fg-2"><span className="h-2 w-2 rounded-sm" style={{ background: c }} /><span className="flex-1">{l} <span className="text-fg-3">({f})</span></span>{car && !car.carregando && !car.erro && <span className="num">{(car[k] ?? 0).toLocaleString('pt-BR')}</span>}</li>)}</ul>
+      <div className="mt-1 text-2xs text-fg-3">Afastado, cada círculo é um município (Censo Agro 2017): tamanho = nº de estabelecimentos, cor = parte da área nos grandes.</div>
       <div className="mt-1 text-2xs text-fg-3">{!car ? 'Aproxime o mapa de uma região rural para ver os imóveis.' : car.carregando ? 'Consultando o SICAR…' : car.erro ? `SICAR fora do ar: ${car.erro}` : `${(car.mostrados ?? 0).toLocaleString('pt-BR')} imóveis na tela${car.total && car.total > (car.mostrados ?? 0) ? ` (de ${car.total.toLocaleString('pt-BR')} na área)` : ''}. Clique para ver o porte.`}</div>
     </div>
   );
