@@ -87,3 +87,7 @@ button.bc-sug{all:unset;cursor:pointer;border:1px solid #4C8BF5;color:#8fb4ff;bo
 .bc-dig{display:flex;gap:4px;padding:10px 12px!important;width:auto}.bc-dig span{width:7px;height:7px;border-radius:50%;background:#ffffffaa;animation:bc-dig 1s infinite}.bc-dig span:nth-child(2){animation-delay:.15s}.bc-dig span:nth-child(3){animation-delay:.3s}
 @keyframes bc-dig{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
 .bc-cards{display:grid;gap:10px;margin-top:8px}.bc-cards .card{padding:10px 12px;background:var(--panel2)}
+.bc .bc-real { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #2a2f2c); }
+.bc .bc-real h3 { margin: 0 0 6px; font-size: 14px; }
+.bc .bc-real table td { font-size: 12px; padding: 4px 6px; }
+.bc .bc-confirma { margin-top: 6px; padding: 10px; border: 1px solid var(--gold, #E0B04E); border-radius: 8px; }

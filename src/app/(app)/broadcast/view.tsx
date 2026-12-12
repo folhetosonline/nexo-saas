@@ -5,6 +5,7 @@ import { CANAIS, CONDICOES, FORMATOS, LIMITES, LIMITES_MIDIA, MIDIAS, ORDEM_CANA
 import { REGUAS } from '@/lib/broadcast/reguas';
 import { perfilSimulado, simular, type Simulacao } from '@/lib/broadcast/simulacao';
 import { Preview } from './preview';
+import { EnvioReal } from './envio-real';
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 const n = (v: number) => v.toLocaleString('pt-BR');
@@ -12,7 +13,7 @@ const novoId = () => Math.random().toString(36).slice(2, 8);
 type Salva = { id: string; nome: string; passos: Passo[] };
 const LS = 'nexo.broadcast.reguas';
 
-export function BroadcastView({ publico, vendedor }: { publico: Contato[]; vendedor: string }) {
+export function BroadcastView({ publico, vendedor, podeEnviar }: { publico: Contato[]; vendedor: string; podeEnviar: boolean }) {
   // público
   const [tipo, setTipo] = useState<'' | 'produtor' | 'instituicao'>('produtor');
   const [uf, setUf] = useState(''), [etapa, setEtapa] = useState(''), [q, setQ] = useState('');
@@ -61,7 +62,7 @@ export function BroadcastView({ publico, vendedor }: { publico: Contato[]; vende
 
   return (
     <div className="bc">
-      <div className="bc-sim" role="note"><b>Modo simulação.</b> Nenhuma mensagem sai daqui: o envio real depende de conectar cada canal (Meta, provedor RCS, e-mail e LinkedIn) em Integrações. Perfis do LinkedIn e aparelhos com RCS são estimados por contato.</div>
+      <div className="bc-sim" role="note"><b>Simulação + RCS real.</b> “Simular régua” não envia nada. Passos de RCS têm também o envio de verdade (Twilio, com SMS de reserva), só para contatos com opt-in de SMS/RCS. WhatsApp, e-mail e LinkedIn seguem em simulação até serem conectados em Integrações.</div>
 
       <div className="grid bc-top">
         <div className="card">
@@ -124,6 +125,7 @@ export function BroadcastView({ publico, vendedor }: { publico: Contato[]; vende
 
         <div className="card">
           {passo ? <Editor passo={passo} v={validacoes[passo.id]} amostra={contatoPrev} onChange={(p) => up(passo.id, p)} onRemove={() => remover(passo.id)} /> : <p className="muted">Escolha ou adicione um passo.</p>}
+          {passo?.canal === 'rcs' && <EnvioReal passo={passo} alvo={alvo} vendedor={vendedor} podeEnviar={podeEnviar} bloqueado={(validacoes[passo.id]?.erros.length ?? 0) > 0} />}
         </div>
 
         <div className="card bc-prev-card">

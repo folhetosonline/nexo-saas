@@ -23,12 +23,12 @@ export default async function Broadcast() {
     const base = { empresa: a.name, contaId: a.id, tipo: a.type, municipio: muni, uf, cultura: a.culture, areaHa: a.areaHa, etapa: etapa.get(a.id) ?? null, optOut: a.optOut };
     const meus = cts.filter((c) => c.accountId === a.id);
     if (!meus.length) publico.push({ ...base, id: `conta-${a.id}`, nome: a.name, cargo: null, email: null, telefone: null, whatsappOptIn: false });
-    for (const c of meus) publico.push({ ...base, id: c.id, nome: c.name, cargo: c.role, email: c.email, telefone: c.phone, whatsappOptIn: c.whatsappOptIn });
+    for (const c of meus) publico.push({ ...base, id: c.id, nome: c.name, cargo: c.role, email: c.email, telefone: c.phone, whatsappOptIn: c.whatsappOptIn, smsOptIn: c.smsOptIn });
   }
   return (
     <>
-      <Head title="Broadcast" sub="Réguas em RCS, WhatsApp com agente, e-mail e LinkedIn (post, comentário, Messenger, InMail e convite de até 300 caracteres). Tudo em modo simulação: nada é enviado." />
-      <BroadcastView publico={publico} vendedor={s.name?.split(' ')[0] || 'consultor NEXO'} />
+      <Head title="Broadcast" sub="Réguas em RCS, WhatsApp com agente, e-mail e LinkedIn (post, comentário, Messenger, InMail e convite de até 300 caracteres). RCS já envia de verdade (com SMS de reserva) para quem tem opt-in; os outros canais seguem em simulação." />
+      <BroadcastView publico={publico} vendedor={s.name?.split(' ')[0] || 'consultor NEXO'} podeEnviar={s.role === 'admin' || s.role === 'sdr'} />
     </>
   );
 }

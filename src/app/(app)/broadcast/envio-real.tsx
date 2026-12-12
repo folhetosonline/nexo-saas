@@ -1,0 +1,75 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Contato, Passo } from '@/lib/broadcast/canais';
+import { RCS_REAL, errosEnvioReal } from '@/lib/broadcast/envio';
+
+type Estado = {
+  configurado: boolean; appUrl: boolean; podeEnviar: boolean; testes: string[];
+  elegiveis: { id: string; nome: string; empresa: string; para: string }[];
+  ultimos: { id: string; para: string; teste: boolean; status: string; canal: string | null; erro: string | null; quando: string }[];
+};
+const ST: Record<string, [string, string]> = {
+  enviando: ['enviando', 'neutro'], accepted: ['na fila', 'neutro'], queued: ['na fila', 'neutro'], sending: ['enviando', 'neutro'], sent: ['enviada', 'rC'],
+  delivered: ['entregue', 'ok'], read: ['lida', 'ok'], undelivered: ['não entregue', 'rD'], failed: ['falhou', 'rD'], erro: ['erro', 'rD'],
+};
+const hora = (d: string) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+/** Disparo real do passo de RCS pela Twilio: teste para os números cadastrados ou envio para contatos com opt-in. */
+export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado }: { passo: Passo; alvo: Contato[]; vendedor: string; podeEnviar: boolean; bloqueado: boolean }) {
+  const [st, setSt] = useState<Estado | null>(null), [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const carregar = useCallback(async () => {
+    try { const r = await fetch('/api/broadcast/rcs', { cache: 'no-store' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); setSt(await r.json()); setErroCarga(null); }
+    catch (e) { setErroCarga(e instanceof Error ? e.message : String(e)); }
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  const idsAlvo = useMemo(() => new Set(alvo.map((c) => c.id)), [alvo]);
+  const destino = (st?.elegiveis ?? []).filter((x) => idsAlvo.has(x.id)).slice(0, RCS_REAL.lote);
+  const errosReal = errosEnvioReal(passo);
+  const travado = !podeEnviar || !st?.configurado || bloqueado || errosReal.length > 0 || ocupado;
+
+  const enviar = async (modo: 'teste' | 'contatos') => {
+    setOcupado(true); setMsg(null);
+    try {
+      const r = await fetch('/api/broadcast/rcs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passo, modo, vendedor, confirmar: modo === 'contatos', contatoIds: destino.map((x) => x.id) }) });
+      const j = await r.json();
+      if (!r.ok) setMsg({ ok: false, t: j.error ?? `Erro ${r.status}` });
+      else { const falhas = (j.resultado as { status: string; erro?: string; para: string }[]).filter((x) => x.status === 'erro');
+        setMsg({ ok: !falhas.length, t: `${j.enviados} mensagem(ns) aceita(s) pela Twilio.${falhas.length ? ` ${falhas.length} com erro: ${falhas.map((f) => `${f.para} (${f.erro})`).join('; ')}` : ' Acompanhe abaixo se chegou por RCS ou SMS.'}` }); }
+    } catch (e) { setMsg({ ok: false, t: e instanceof Error ? e.message : String(e) }); }
+    setOcupado(false); setConfirmando(false); carregar();
+  };
+
+  return (
+    <div className="bc-real">
+      <h3>Envio real (Twilio)</h3>
+      {erroCarga && <p className="rD note">Não deu para ler o estado do envio: {erroCarga}</p>}
+      {!st && !erroCarga && <p className="muted note">Carregando…</p>}
+      {st && !st.configurado && <p className="note">Twilio ainda não conectada. Preencha as credenciais em <a href="/integracoes#twilio">Integrações › RCS real</a>.</p>}
+      {st?.configurado && (<>
+        <p className="note">Sai como card RCS com remetente verificado; sem RCS no aparelho, a Twilio manda SMS de até {RCS_REAL.smsMax} caracteres. Toda mensagem leva “{RCS_REAL.optout}”.</p>
+        {!podeEnviar && <p className="rC note">Seu perfil só visualiza. Disparo real é para administradores e SDRs.</p>}
+        {errosReal.map((e) => <p key={e} className="rD note">✕ {e}</p>)}
+        <div className="row" style={{ marginTop: 6 }}>
+          <button className="sm" disabled={travado || !st.testes.length} onClick={() => enviar('teste')} title={st.testes.length ? undefined : 'Cadastre números de teste em Integrações'}>Enviar teste para {st.testes.length ? st.testes.join(', ') : 'número de teste'}</button>
+        </div>
+        <p className="note" style={{ marginTop: 8 }}>{destino.length} contato(s) deste público têm celular com opt-in de SMS/RCS{destino.length === RCS_REAL.lote ? ` (máximo de ${RCS_REAL.lote} por disparo)` : ''}. Registre o opt-in na ficha de cada contato.</p>
+        {destino.length > 0 && (!confirmando
+          ? <button className="sm pri" disabled={travado} onClick={() => setConfirmando(true)}>Disparar para {destino.length} contato(s)</button>
+          : <div className="bc-confirma" role="alertdialog" aria-label="Confirmar disparo">
+              <p style={{ margin: '0 0 6px' }}>Enviar agora para {destino.length} celular(es) de verdade? Não dá para desfazer.</p>
+              <p className="note" style={{ margin: '0 0 6px' }}>{destino.slice(0, 8).map((d) => `${d.nome} (${d.para})`).join(' · ')}{destino.length > 8 ? ` e mais ${destino.length - 8}` : ''}</p>
+              <div className="row"><button className="sm pri" disabled={travado} onClick={() => enviar('contatos')}>{ocupado ? 'Enviando…' : 'Sim, disparar'}</button><button className="sm" onClick={() => setConfirmando(false)} disabled={ocupado}>Cancelar</button></div>
+            </div>)}
+      </>)}
+      {msg && <p className={msg.ok ? 'ok note' : 'rD note'} role="status">{msg.t}</p>}
+      {st && st.ultimos.length > 0 && (<>
+        <div className="row" style={{ justifyContent: 'space-between', marginTop: 10 }}><b style={{ fontSize: 13 }}>Últimos envios</b><button className="sm" onClick={carregar}>Atualizar</button></div>
+        <table style={{ marginTop: 4 }}><tbody>{st.ultimos.map((m) => { const [rot, cls] = ST[m.status] ?? [m.status, 'neutro']; return (
+          <tr key={m.id}><td className="n">{hora(m.quando)}</td><td>{m.para}{m.teste ? ' · teste' : ''}</td><td>{m.canal === 'rcs' ? 'RCS' : m.canal === 'sms' ? 'SMS' : '—'}</td><td className={cls}>{rot}{m.erro ? ` · ${m.erro.slice(0, 80)}` : ''}</td></tr>); })}</tbody></table>
+      </>)}
+    </div>
+  );
+}

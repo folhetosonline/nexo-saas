@@ -71,6 +71,7 @@ export type Contato = {
   id: string; nome: string; cargo: string | null; empresa: string; contaId: string; tipo: 'produtor' | 'instituicao';
   municipio: string | null; uf: string | null; cultura: string | null; areaHa: number | null; etapa: string | null;
   email: string | null; telefone: string | null; whatsappOptIn: boolean; optOut: boolean;
+  /** Opt-in de SMS/RCS registrado: exigido para o disparo real. */ smsOptIn?: boolean;
 };
 
 /** Variáveis aceitas nos textos. */

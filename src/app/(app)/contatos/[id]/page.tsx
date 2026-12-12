@@ -8,7 +8,7 @@ import { DIMENSIONS, producerScore, rating, regionalScore } from '@/lib/engines/
 import { icpFit } from '@/lib/engines/icp';
 import { CADENCES } from '@/lib/cadences';
 import { Bar, brl, dt, dth, Head, Score, STAGES } from '@/components/ui';
-import { addNote, setStage, toggleCadence, updateOpp, updateOwn } from '../../actions';
+import { addNote, setPhone, setSmsOptIn, setStage, toggleCadence, updateOpp, updateOwn } from '../../actions';
 
 export default async function Conta({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireSession();
@@ -53,7 +53,12 @@ export default async function Conta({ params }: { params: Promise<{ id: string }
           </div>
           {receita && <div className="card"><h2>Receita Federal</h2><p className="muted">{receita.razao_social}<br />{receita.cnae_fiscal_descricao}<br />Situação: {receita.descricao_situacao_cadastral}</p>
             {receita.qsa?.length ? <p className="muted">Sócios: {receita.qsa.map((q) => `${q.nome_socio} (${q.qualificacao_socio})`).join('; ')}</p> : null}</div>}
-          <div className="card"><h2>Decisores</h2>{contacts.length ? contacts.map((c) => <p key={c.id}>{c.name}<br /><span className="muted">{c.role} {c.email && `· ${c.email}`} {c.whatsappOptIn && '· WhatsApp com opt-in'}</span></p>) : <p className="muted">Nenhum decisor cadastrado.</p>}</div>
+          <div className="card"><h2>Decisores</h2>{contacts.length ? contacts.map((c) => <div key={c.id} style={{ marginBottom: 12 }}><p style={{ margin: 0 }}>{c.name}<br /><span className="muted">{c.role} {c.email && `· ${c.email}`} {c.whatsappOptIn && '· WhatsApp com opt-in'}</span></p>
+            <form action={setPhone} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input name="phone" type="tel" inputMode="tel" defaultValue={c.phone ?? ''} placeholder="Celular" aria-label={`Celular de ${c.name}`} style={{ flex: 1 }} /><button className="sm">Salvar celular</button></form>
+            {c.smsOptIn
+              ? <form action={setSmsOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="0" /><span className="ok note">SMS/RCS com opt-in{c.smsOptInAt ? ` desde ${dt(c.smsOptInAt)}` : ''}{c.smsOptInSource ? ` · ${c.smsOptInSource}` : ''}</span><button className="sm">Retirar opt-in</button></form>
+              : <form action={setSmsOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="1" /><input name="origem" placeholder="Como autorizou (ex.: formulário da feira 10/12)" aria-label="Origem do opt-in" style={{ flex: 1 }} required /><button className="sm" disabled={!c.phone}>Registrar opt-in SMS/RCS</button></form>}
+          </div>) : <p className="muted">Nenhum decisor cadastrado.</p>}</div>
         </div>
         <div className="grid" style={{ alignContent: 'start' }}>
           {opp && <div className="card">

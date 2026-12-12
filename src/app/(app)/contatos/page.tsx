@@ -35,7 +35,9 @@ export default async function Contatos({ searchParams }: { searchParams: Promise
           <div className="f"><label htmlFor="ruralPortfolioMi">Carteira rural (R$ Mi, instituições)</label><input id="ruralPortfolioMi" name="ruralPortfolioMi" type="number" step="0.1" /></div>
           <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="contactName">Decisor</label><input id="contactName" name="contactName" /></div><div className="f" style={{ flex: 1 }}><label htmlFor="contactRole">Cargo</label><input id="contactRole" name="contactRole" /></div></div>
           <div className="f"><label htmlFor="email">E-mail corporativo</label><input id="email" name="email" type="email" /></div>
+          <div className="f"><label htmlFor="phone">Celular do decisor</label><input id="phone" name="phone" type="tel" inputMode="tel" placeholder="(65) 99999-0000" /></div>
           <label className="muted row"><input type="checkbox" name="optin" style={{ minHeight: 0 }} /> Opt-in de WhatsApp registrado</label>
+          <label className="muted row"><input type="checkbox" name="smsOptin" style={{ minHeight: 0 }} /> Opt-in de SMS/RCS registrado (o decisor autorizou receber mensagens neste celular)</label>
           <div className="f"><label htmlFor="source">Origem do dado (LGPD)</label><input id="source" name="source" placeholder="Ex.: feira, indicação de cooperativa, Sales Navigator (manual)" required /></div>
           <button className="pri">Cadastrar e enriquecer</button>
         </form>

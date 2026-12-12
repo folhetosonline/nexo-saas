@@ -98,6 +98,10 @@ export const contacts = pgTable('contacts', {
   email: text(),
   phone: text(),
   whatsappOptIn: boolean().notNull().default(false),
+  /** Consentimento para SMS/RCS (LGPD): só contatos com isto marcado recebem disparo real. */
+  smsOptIn: boolean().notNull().default(false),
+  smsOptInAt: timestamp({ withTimezone: true }),
+  smsOptInSource: text(),
   source: text().notNull(),
   createdAt: ts(),
 });
@@ -249,3 +253,21 @@ export const agrotechDossiers = pgTable('agrotech_dossiers', {
   analysisModel: text(),
   createdAt: ts(),
 }, (t) => [index('agd_acc').on(t.accountId, t.createdAt)]);
+
+/** Disparos reais de RCS (com SMS de reserva) feitos pelo Broadcast, com o status que a Twilio devolve. */
+export const broadcastMessages = pgTable('broadcast_messages', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  contactId: uuid().references(() => contacts.id, { onDelete: 'set null' }),
+  userId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  to: text().notNull(),
+  teste: boolean().notNull().default(false),
+  passo: jsonb().notNull(),
+  providerSid: text(),
+  status: text().notNull(), // enviando | queued | sent | delivered | read | undelivered | failed | erro
+  canal: text(), // rcs | sms (descoberto pelo From do status)
+  errorCode: text(),
+  error: text(),
+  createdAt: ts(),
+  updatedAt: ts(),
+}, (t) => [index('bm_org').on(t.orgId, t.createdAt), uniqueIndex('bm_sid').on(t.providerSid)]);

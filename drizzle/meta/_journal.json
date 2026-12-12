@@ -15,6 +15,13 @@
       "when": 1796776924447,
       "tag": "0001_agrotech",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797050000000,
+      "tag": "0002_rcs_real",
+      "breakpoints": true
     }
   ]
 }

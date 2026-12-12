@@ -27,7 +27,7 @@ export async function addAccount(f: FormData) {
     type: str(f, 'type') === 'instituicao' ? 'instituicao' : 'produtor', name: str(f, 'name'), cnpj: str(f, 'cnpj') || undefined,
     areaHa: numOrU(f, 'areaHa'), culture: str(f, 'culture') || undefined, carStatus: str(f, 'carStatus') || undefined,
     ruralPortfolioMi: numOrU(f, 'ruralPortfolioMi'), ibge: numOrU(f, 'ibge'), source: str(f, 'source') || 'Cadastro manual',
-    contact: str(f, 'contactName') ? { name: str(f, 'contactName'), role: str(f, 'contactRole'), email: str(f, 'email') || undefined, whatsappOptIn: f.get('optin') === 'on' } : undefined,
+    contact: str(f, 'contactName') ? { name: str(f, 'contactName'), role: str(f, 'contactRole'), email: str(f, 'email') || undefined, phone: str(f, 'phone') || undefined, whatsappOptIn: f.get('optin') === 'on', smsOptIn: f.get('smsOptin') === 'on' && !!str(f, 'phone') } : undefined,
   }, s.uid);
   redirect(`/contatos/${acc.id}`);
 }
@@ -143,6 +143,8 @@ export async function saveConnection(f: FormData) {
   const config: Record<string, unknown> = {};
   for (const [k, v] of f.entries()) if (k.startsWith('cfg.') && String(v).trim()) config[k.slice(4)] = k === 'cfg.feeds' ? String(v).split(/\s+/).filter(Boolean) : String(v).trim();
   const secret = str(f, 'secret');
+  const [atual] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, connector))).limit(1);
+  if (atual?.config?.templates) config.templates = atual.config.templates; // ContentSids já criados na Twilio
   await db.insert(schema.connections).values({ orgId: s.org, connector, config, secret: secret ? encrypt(secret) : null, enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 })
     .onConflictDoUpdate({ target: [schema.connections.orgId, schema.connections.connector], set: { config, ...(secret ? { secret: encrypt(secret) } : {}), enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 } });
   revalidatePath('/integracoes');
@@ -187,4 +189,41 @@ export async function inviteUser(f: FormData) {
   await db.insert(schema.users).values({ orgId: s.org, name: str(f, 'name'), email: str(f, 'email').toLowerCase(), role: (str(f, 'role') || 'sdr') as 'sdr', passwordHash: await bcrypt.hash(pwd, 12) });
   await flash(`Senha temporária de ${str(f, 'email')}: ${pwd} (entregue por canal seguro e peça a troca)`);
   redirect('/configuracoes');
+}
+
+/* ---------- Broadcast real (Twilio RCS) ---------- */
+export async function testTwilio() {
+  const s = await requireSession(['admin']);
+  const { carregarTwilio, testarConexao } = await import('@/lib/broadcast/twilio');
+  const cfg = await carregarTwilio(s.org);
+  let msg: string;
+  if (!cfg) msg = 'Twilio incompleta: confira Account SID (AC...), Auth Token e Messaging Service SID (MG...).';
+  else try { msg = `Conexão OK com o Messaging Service “${await testarConexao(cfg)}”.`; } catch (e) { msg = `A Twilio recusou: ${e instanceof Error ? e.message : e}`; }
+  await db.update(schema.connections).set({ lastError: msg.startsWith('Conexão OK') ? null : msg }).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'twilio-rcs')));
+  await flash(msg);
+  revalidatePath('/integracoes');
+}
+
+/** Registra (ou retira) o consentimento de SMS/RCS de um decisor, com data e origem (LGPD). */
+export async function setSmsOptIn(f: FormData) {
+  const s = await requireSession(['admin', 'sdr']);
+  const id = str(f, 'contact'), on = str(f, 'on') === '1';
+  const [c] = await db.select().from(schema.contacts).where(and(eq(schema.contacts.id, id), eq(schema.contacts.orgId, s.org))).limit(1);
+  if (!c) return;
+  if (on && !c.phone) { await flash('Cadastre o celular do decisor antes de registrar o opt-in.'); return; }
+  await db.update(schema.contacts).set(on
+    ? { smsOptIn: true, smsOptInAt: new Date(), smsOptInSource: str(f, 'origem') || `registrado por ${s.name}` }
+    : { smsOptIn: false, smsOptInSource: `retirado por ${s.name} em ${new Date().toISOString()}` }).where(eq(schema.contacts.id, c.id));
+  await db.insert(schema.activities).values({ orgId: s.org, accountId: c.accountId, userId: s.uid, kind: 'sistema', body: on ? `Opt-in de SMS/RCS registrado para ${c.name} (${str(f, 'origem') || 'sem origem informada'})` : `Opt-in de SMS/RCS retirado de ${c.name}` });
+  revalidatePath(`/contatos/${c.accountId}`); revalidatePath('/broadcast');
+}
+
+export async function setPhone(f: FormData) {
+  const s = await requireSession(['admin', 'sdr']);
+  const id = str(f, 'contact'), phone = str(f, 'phone');
+  const [c] = await db.select().from(schema.contacts).where(and(eq(schema.contacts.id, id), eq(schema.contacts.orgId, s.org))).limit(1);
+  if (!c) return;
+  // trocar o número derruba o opt-in: o consentimento era do número antigo
+  await db.update(schema.contacts).set({ phone: phone || null, ...(phone !== (c.phone ?? '') ? { smsOptIn: false } : {}) }).where(eq(schema.contacts.id, c.id));
+  revalidatePath(`/contatos/${c.accountId}`);
 }
