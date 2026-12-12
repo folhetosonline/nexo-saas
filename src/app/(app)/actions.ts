@@ -147,7 +147,6 @@ export async function saveConnection(f: FormData) {
   if (atual?.config?.templates) config.templates = atual.config.templates; // ContentSids já criados na Twilio
   await db.insert(schema.connections).values({ orgId: s.org, connector, config, secret: secret ? encrypt(secret) : null, enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 })
     .onConflictDoUpdate({ target: [schema.connections.orgId, schema.connections.connector], set: { config, ...(secret ? { secret: encrypt(secret) } : {}), enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 } });
-  if (connector === 'twilio-rcs') await flash('✓ Dados da Twilio salvos. Clique em “Salvar e testar conexão” para conferir com a Twilio.');
   revalidatePath('/integracoes');
 }
 export async function createInbound(f: FormData) {
@@ -193,26 +192,6 @@ export async function inviteUser(f: FormData) {
 }
 
 /* ---------- Broadcast real (Twilio RCS) ---------- */
-/** Salva o que está no formulário da Twilio e já testa a conexão. O resultado fica no próprio quadro (e em lastError). */
-export async function testTwilio(f: FormData) {
-  try { await saveConnection(f); }
-  catch (e) { await flash(`✕ Não deu para salvar: ${e instanceof Error ? e.message : e}`); revalidatePath('/integracoes'); return; }
-  const s = await requireSession(['admin']);
-  const { carregarTwilio, testarConexao } = await import('@/lib/broadcast/twilio');
-  let msg: string, ok = false;
-  try {
-    const cfg = await carregarTwilio(s.org);
-    if (!cfg) msg = 'Faltam dados: confira Account SID (começa com AC, 34 caracteres), Auth Token e Messaging Service SID (começa com MG). Se o quadro estiver “Pausado”, mude para “Ativo”.';
-    else { msg = `Conexão OK: a Twilio respondeu com o Messaging Service “${await testarConexao(cfg)}”. Números de teste: ${cfg.testNumbers.length ? cfg.testNumbers.join(', ') : 'nenhum válido (use +55 DDD número)'}.`; ok = true; }
-  } catch (e) {
-    const m = e instanceof Error ? e.message : String(e);
-    msg = /20003|authenticat|401/i.test(m) ? 'A Twilio não aceitou o Account SID com esse Auth Token. Confira se os dois são da mesma conta (quadro “Account Info” no Console).' : /20404|404/.test(m) ? 'A Twilio não achou esse Messaging Service nesta conta. Confira o SID em Messaging › Services (começa com MG).' : `A Twilio recusou: ${m}`;
-  }
-  await db.update(schema.connections).set({ lastError: ok ? null : msg }).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'twilio-rcs')));
-  await flash(`${ok ? '✓' : '✕'} ${msg}`);
-  revalidatePath('/integracoes');
-}
-
 /** Registra (ou retira) o consentimento de SMS/RCS de um decisor, com data e origem (LGPD). */
 export async function setSmsOptIn(f: FormData) {
   const s = await requireSession(['admin', 'sdr']);
