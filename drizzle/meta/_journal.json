@@ -22,6 +22,13 @@
       "when": 1797050000000,
       "tag": "0002_rcs_real",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797070000000,
+      "tag": "0003_maquina_vendas",
+      "breakpoints": true
     }
   ]
 }

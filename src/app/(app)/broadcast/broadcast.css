@@ -91,3 +91,17 @@ button.bc-sug{all:unset;cursor:pointer;border:1px solid #4C8BF5;color:#8fb4ff;bo
 .bc .bc-real h3 { margin: 0 0 6px; font-size: 14px; }
 .bc .bc-real table td { font-size: 12px; padding: 4px 6px; }
 .bc .bc-confirma { margin-top: 6px; padding: 10px; border: 1px solid var(--gold, #E0B04E); border-radius: 8px; }
+/* Máquina de vendas */
+.mv-main{grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr) minmax(280px,.75fr);align-items:start}
+@media(max-width:1350px){.mv-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mv-main>.scroll{grid-column:1/-1}}
+@media(max-width:900px){.mv-main{grid-template-columns:minmax(0,1fr)}}
+.mv-nota{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-bottom:3px}
+.mv-nota i{display:block;height:100%;background:currentColor;border-radius:3px}
+.mv-crit{display:grid;gap:6px;padding:6px 0}
+.mv-crit>div{display:grid;grid-template-columns:130px minmax(80px,160px) 50px minmax(0,1fr);gap:8px;align-items:center;font-size:13px}
+.mv-crit .tr{background:var(--panel2);height:8px;border-radius:4px;overflow:hidden}.mv-crit i{display:block;height:100%;background:var(--gold)}
+.mv-crit small{color:var(--soft)}
+.mv-link{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}.mv-link code{overflow-wrap:anywhere}
+.mv-sug{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}
+.mv-dicas{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--soft)}
+.mv-card img,.mv-card video{width:100%;border-radius:6px;display:block}

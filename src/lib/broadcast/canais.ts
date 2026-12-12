@@ -75,7 +75,7 @@ export type Contato = {
 };
 
 /** Variáveis aceitas nos textos. */
-export const VARIAVEIS = ['nome', 'primeiro_nome', 'empresa', 'cargo', 'municipio', 'uf', 'cultura', 'area', 'vendedor'] as const;
+export const VARIAVEIS = ['nome', 'primeiro_nome', 'empresa', 'cargo', 'municipio', 'uf', 'cultura', 'area', 'vendedor', 'link'] as const;
 export function preencher(t: string, c: Contato, vendedor = 'Equipe NEXO') {
   const v: Record<string, string> = {
     nome: c.nome, primeiro_nome: c.id.startsWith('conta-') ? (c.tipo === 'produtor' ? 'produtor' : 'equipe') : c.nome.split(' ')[0], empresa: c.empresa.replace(' (exemplo)', ''), cargo: c.cargo ?? 'responsável',
@@ -143,7 +143,7 @@ export function validar(p: Passo, amostra: Contato[]) {
     });
     if (p.canal === 'whatsapp' && cs.length && new Set(cs.map((cd) => MIDIAS[cd.midia]?.video ? 'video' : 'imagem')).size > 1) erros.push('WhatsApp: todos os cards do carrossel precisam do mesmo tipo de mídia');
   }
-  if (p.formato === 'midia' && !MIDIAS[p.midia ?? '']) erros.push('Escolha o vídeo do cabeçalho');
+  if (p.formato === 'midia' && !MIDIAS[p.midia ?? ''] && !/^https:\/\//.test(p.midia ?? '')) erros.push('Escolha o vídeo do cabeçalho');
   if (p.canal === 'email' && !/descadastr|sair da lista|não quer receber/i.test(p.texto)) avisos.push('Inclua a frase de descadastro (o rodapé já leva o link)');
   if (p.canal === 'li_messenger' && p.condicao !== 'conectado') avisos.push('Messenger só chega a conexões: a simulação pula quem não está conectado');
   if (p.canal === 'li_convite' && p.condicao === 'conectado') erros.push('Convite para quem já é conexão não faz sentido');

@@ -263,6 +263,10 @@ export const broadcastMessages = pgTable('broadcast_messages', {
   to: text().notNull(),
   teste: boolean().notNull().default(false),
   passo: jsonb().notNull(),
+  campaignId: uuid(),
+  senderId: uuid(),
+  /** Token curto do link rastreável desta mensagem (/o/{slug}?r={ref}). */
+  ref: text(),
   providerSid: text(),
   status: text().notNull(), // enviando | queued | sent | delivered | read | undelivered | failed | erro
   canal: text(), // rcs | sms (descoberto pelo From do status)
@@ -270,4 +274,52 @@ export const broadcastMessages = pgTable('broadcast_messages', {
   error: text(),
   createdAt: ts(),
   updatedAt: ts(),
-}, (t) => [index('bm_org').on(t.orgId, t.createdAt), uniqueIndex('bm_sid').on(t.providerSid)]);
+}, (t) => [index('bm_org').on(t.orgId, t.createdAt), uniqueIndex('bm_sid').on(t.providerSid), uniqueIndex('bm_ref').on(t.ref), index('bm_camp').on(t.campaignId)]);
+
+/** Campanhas da máquina de vendas: a oferta que vira página pública (/o/{slug}) e a mensagem enviada. */
+export const campaigns = pgTable('campaigns', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  slug: text().notNull().unique(),
+  nome: text().notNull(),
+  formato: text().notNull(), // texto | card
+  titulo: text().notNull().default(''),
+  texto: text().notNull(),
+  midiaUrl: text(),
+  botoes: text().notNull().default(''),
+  cta: text().notNull().default('Quero uma simulação'),
+  destino: text(), // URL externa opcional para onde o botão leva (site, WhatsApp)
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: ts(),
+  updatedAt: ts(),
+}, (t) => [index('camp_org').on(t.orgId, t.createdAt)]);
+
+/** Aberturas do link e pedidos de simulação feitos na página da oferta. */
+export const campaignEvents = pgTable('campaign_events', {
+  id: uuid().primaryKey().defaultRandom(),
+  campaignId: uuid().notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  contactId: uuid().references(() => contacts.id, { onDelete: 'set null' }),
+  tipo: text().notNull(), // abriu | interesse
+  createdAt: ts(),
+}, (t) => [index('ce_camp').on(t.campaignId, t.createdAt)]);
+
+/** Remetentes de RCS/SMS: cada um é uma conta Twilio + Messaging Service (com seus números e o remetente RCS). */
+export const senders = pgTable('senders', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  nome: text().notNull(),
+  provider: text().notNull().default('twilio'),
+  accountSid: text().notNull(),
+  authToken: text().notNull(), // cifrado com ENCRYPTION_KEY
+  messagingServiceSid: text().notNull(),
+  fallbackFrom: text(),
+  numeros: jsonb().$type<string[]>().notNull().default([]), // números e remetentes RCS no pool (lidos da Twilio)
+  testNumbers: jsonb().$type<string[]>().notNull().default([]),
+  principal: boolean().notNull().default(false),
+  ativo: boolean().notNull().default(true),
+  templates: jsonb().$type<Record<string, string>>().notNull().default({}),
+  verificadoEm: timestamp({ withTimezone: true }),
+  status: text(), // texto do último teste
+  lastError: text(),
+  createdAt: ts(),
+}, (t) => [index('snd_org').on(t.orgId)]);

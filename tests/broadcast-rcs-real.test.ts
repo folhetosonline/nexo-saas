@@ -54,3 +54,44 @@ describe('telefone e assinatura', () => {
     expect(assinaturaValida('outro', url, p, sig)).toBe(false);
   });
 });
+
+import { propensao, cartaPorArea } from '@/lib/engines/propensao';
+import { normalizarCampanha, passoDe } from '@/lib/broadcast/campanha';
+import { textoFinal } from '@/lib/broadcast/disparo';
+import { regras } from '@/lib/broadcast/ia';
+
+describe('máquina de vendas', () => {
+  const base = { areaHa: 1200, cultura: 'Soja', uf: 'MT', carStatus: 'ativo', scoreCredito: 75, etapa: 'qualificada', interacoes30d: 2, respondeu: false, smsOptIn: true, whatsappOptIn: false, optOut: false };
+  it('propensão premia porte, crédito e momento e zera opt-out', () => {
+    const p = propensao(base);
+    expect(p.score).toBeGreaterThanOrEqual(70); expect(p.faixa).toBe('quente');
+    expect(p.criterios.reduce((t, c) => t + c.max, 0)).toBe(100);
+    expect(propensao({ ...base, areaHa: 30, cultura: 'hortaliças', uf: 'AM', etapa: 'perdida', scoreCredito: 30 }).faixa).toBe('frio');
+    expect(propensao({ ...base, optOut: true }).score).toBe(0);
+  });
+  it('carta sugerida cresce com a área e respeita os limites', () => {
+    expect(cartaPorArea(30)).toBe(200_000);
+    expect(cartaPorArea(1000)).toBeGreaterThan(cartaPorArea(500));
+    expect(cartaPorArea(100_000)).toBe(5_000_000);
+  });
+  it('valida campanha e mídia própria', () => {
+    expect(normalizarCampanha({ texto: 'oi', midia: 'http://x.com/a.jpg' }).erros.join()).toMatch(/https/);
+    expect(normalizarCampanha({ texto: 'oi', midia: 'https://x.com/a.jpg' }).erros).toEqual([]);
+    expect(normalizarCampanha({ texto: 'oi', formato: 'card' }).erros.join()).toMatch(/título/);
+    expect(passoDe(normalizarCampanha({ texto: 'oi', titulo: 't', formato: 'card', midia: 'https://x.com/v.mp4' }).c).formato).toBe('midia');
+  });
+  it('texto simples leva link do contato, oferta e SAIR', () => {
+    const t = textoFinal('{{primeiro_nome}}, {{carta}} para {{bem}}: {{link}}', c, 'Ana', 'https://a/o/x?r=1', { carta: 'R$ 1.000.000', bem: 'silo' });
+    expect(t).toBe('Carla, R$ 1.000.000 para silo: https://a/o/x?r=1\n\nResponda SAIR para não receber.');
+    expect(textoFinal('Oi', c, 'Ana', 'https://l')).toContain('Oi\nhttps://l');
+  });
+  it('card de campanha ganha botão com link rastreável', () => {
+    const { nomes, conteudo } = montarConteudo(passo, 'https://a', { botaoLink: { titulo: 'Ver a oferta', base: 'https://a/o/x?r=' } });
+    expect(conteudo.card.actions[0]).toMatchObject({ type: 'URL', url: `https://a/o/x?r={{${nomes.indexOf('ref') + 1}}}` });
+    expect(conteudo.card.actions.length).toBeLessThanOrEqual(4);
+  });
+  it('IA por regras escreve e orienta', () => {
+    const s = regras({ objetivo: 'simulacao', formato: 'texto', historico: [], segmento: { total: 10, comOptIn: 4, quentes: 3, mornos: 5, culturas: [], ufs: [], bens: [], areaMediana: null, cartaMediana: null } });
+    expect(s.texto).toContain('{{link}}'); expect(s.dicas.length).toBeGreaterThanOrEqual(3);
+  });
+});

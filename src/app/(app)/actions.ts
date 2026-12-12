@@ -192,18 +192,6 @@ export async function inviteUser(f: FormData) {
 }
 
 /* ---------- Broadcast real (Twilio RCS) ---------- */
-export async function testTwilio() {
-  const s = await requireSession(['admin']);
-  const { carregarTwilio, testarConexao } = await import('@/lib/broadcast/twilio');
-  const cfg = await carregarTwilio(s.org);
-  let msg: string;
-  if (!cfg) msg = 'Twilio incompleta: confira Account SID (AC...), Auth Token e Messaging Service SID (MG...).';
-  else try { msg = `Conexão OK com o Messaging Service “${await testarConexao(cfg)}”.`; } catch (e) { msg = `A Twilio recusou: ${e instanceof Error ? e.message : e}`; }
-  await db.update(schema.connections).set({ lastError: msg.startsWith('Conexão OK') ? null : msg }).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'twilio-rcs')));
-  await flash(msg);
-  revalidatePath('/integracoes');
-}
-
 /** Registra (ou retira) o consentimento de SMS/RCS de um decisor, com data e origem (LGPD). */
 export async function setSmsOptIn(f: FormData) {
   const s = await requireSession(['admin', 'sdr']);

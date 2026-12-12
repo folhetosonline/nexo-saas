@@ -5,6 +5,7 @@ import { RCS_REAL, errosEnvioReal } from '@/lib/broadcast/envio';
 
 type Estado = {
   configurado: boolean; appUrl: boolean; podeEnviar: boolean; testes: string[];
+  remetentes: { id: string; nome: string; principal: boolean; rcs: boolean; testes: string[] }[];
   elegiveis: { id: string; nome: string; empresa: string; para: string }[];
   ultimos: { id: string; para: string; teste: boolean; status: string; canal: string | null; erro: string | null; quando: string }[];
 };
@@ -18,7 +19,7 @@ const hora = (d: string) => new Date(d).toLocaleString('pt-BR', { day: '2-digit'
 export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado }: { passo: Passo; alvo: Contato[]; vendedor: string; podeEnviar: boolean; bloqueado: boolean }) {
   const [st, setSt] = useState<Estado | null>(null), [erroCarga, setErroCarga] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const [confirmando, setConfirmando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false), [rem, setRem] = useState('');
   const carregar = useCallback(async () => {
     try { const r = await fetch('/api/broadcast/rcs', { cache: 'no-store' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); setSt(await r.json()); setErroCarga(null); }
     catch (e) { setErroCarga(e instanceof Error ? e.message : String(e)); }
@@ -28,12 +29,13 @@ export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado }: { pa
   const idsAlvo = useMemo(() => new Set(alvo.map((c) => c.id)), [alvo]);
   const destino = (st?.elegiveis ?? []).filter((x) => idsAlvo.has(x.id)).slice(0, RCS_REAL.lote);
   const errosReal = errosEnvioReal(passo);
+  const testesDoRem = (st?.remetentes.find((r) => (rem ? r.id === rem : r.principal)) ?? st?.remetentes[0])?.testes ?? st?.testes ?? [];
   const travado = !podeEnviar || !st?.configurado || bloqueado || errosReal.length > 0 || ocupado;
 
   const enviar = async (modo: 'teste' | 'contatos') => {
     setOcupado(true); setMsg(null);
     try {
-      const r = await fetch('/api/broadcast/rcs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passo, modo, vendedor, confirmar: modo === 'contatos', contatoIds: destino.map((x) => x.id) }) });
+      const r = await fetch('/api/broadcast/rcs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passo, modo, vendedor, senderId: rem || undefined, confirmar: modo === 'contatos', contatoIds: destino.map((x) => x.id) }) });
       const j = await r.json();
       if (!r.ok) setMsg({ ok: false, t: j.error ?? `Erro ${r.status}` });
       else { const falhas = (j.resultado as { status: string; erro?: string; para: string }[]).filter((x) => x.status === 'erro');
@@ -47,13 +49,14 @@ export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado }: { pa
       <h3>Envio real (Twilio)</h3>
       {erroCarga && <p className="rD note">Não deu para ler o estado do envio: {erroCarga}</p>}
       {!st && !erroCarga && <p className="muted note">Carregando…</p>}
-      {st && !st.configurado && <p className="note">Twilio ainda não conectada. Preencha as credenciais em <a href="/integracoes#twilio">Integrações › RCS real</a>.</p>}
+      {st && !st.configurado && <p className="note">Nenhum remetente cadastrado. Adicione um número em <a href="/integracoes#remetentes">Integrações › Remetentes</a>.</p>}
       {st?.configurado && (<>
         <p className="note">Sai como card RCS com remetente verificado; sem RCS no aparelho, a Twilio manda SMS de até {RCS_REAL.smsMax} caracteres. Toda mensagem leva “{RCS_REAL.optout}”.</p>
         {!podeEnviar && <p className="rC note">Seu perfil só visualiza. Disparo real é para administradores e SDRs.</p>}
         {errosReal.map((e) => <p key={e} className="rD note">✕ {e}</p>)}
+        {st.remetentes.length > 1 && <div className="f"><label htmlFor="bc-rem">Enviar pelo remetente</label><select id="bc-rem" value={rem} onChange={(e) => setRem(e.target.value)}>{st.remetentes.map((r) => <option key={r.id} value={r.principal ? '' : r.id}>{r.nome}{r.principal ? ' (principal)' : ''}{r.rcs ? '' : ' · só SMS por enquanto'}</option>)}</select></div>}
         <div className="row" style={{ marginTop: 6 }}>
-          <button className="sm" disabled={travado || !st.testes.length} onClick={() => enviar('teste')} title={st.testes.length ? undefined : 'Cadastre números de teste em Integrações'}>Enviar teste para {st.testes.length ? st.testes.join(', ') : 'número de teste'}</button>
+          <button className="sm" disabled={travado || !testesDoRem.length} onClick={() => enviar('teste')} title={testesDoRem.length ? undefined : 'Cadastre números de teste no remetente, em Integrações'}>Enviar teste para {testesDoRem.length ? testesDoRem.join(', ') : 'número de teste'}</button>
         </div>
         <p className="note" style={{ marginTop: 8 }}>{destino.length} contato(s) deste público têm celular com opt-in de SMS/RCS{destino.length === RCS_REAL.lote ? ` (máximo de ${RCS_REAL.lote} por disparo)` : ''}. Registre o opt-in na ficha de cada contato.</p>
         {destino.length > 0 && (!confirmando

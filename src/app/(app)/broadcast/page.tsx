@@ -1,6 +1,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
+import Link from 'next/link';
 import { Head } from '@/components/ui';
 import type { Contato } from '@/lib/broadcast/canais';
 import { BroadcastView } from './view';
@@ -28,6 +29,7 @@ export default async function Broadcast() {
   return (
     <>
       <Head title="Broadcast" sub="Réguas em RCS, WhatsApp com agente, e-mail e LinkedIn (post, comentário, Messenger, InMail e convite de até 300 caracteres). RCS já envia de verdade (com SMS de reserva) para quem tem opt-in; os outros canais seguem em simulação." />
+      <p className="note" style={{ marginTop: -6 }}><Link href="/broadcast/vendas" className="pill" style={{ color: 'var(--gold)' }}>Máquina de vendas: ranking de consórcio, criativos, link e envio real →</Link></p>
       <BroadcastView publico={publico} vendedor={s.name?.split(' ')[0] || 'consultor NEXO'} podeEnviar={s.role === 'admin' || s.role === 'sdr'} />
     </>
   );
