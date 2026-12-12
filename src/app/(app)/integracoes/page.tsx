@@ -5,6 +5,10 @@ import { requireSession } from '@/lib/auth';
 import { INBOUND, LISTENING, PUBLIC_DATA, missingEnv } from '@/lib/connectors';
 import { EVENTS } from '@/lib/webhooks/outbound';
 import { diagnosticoTwilio } from '@/lib/broadcast/twilio';
+import { estadoRotas } from '@/lib/broadcast/rotas-estado';
+import { diagnosticoVonage } from '@/lib/broadcast/vonage';
+import { diagnosticoWa } from '@/lib/broadcast/whatsapp';
+import { QuadroVonage, QuadroWhatsapp, RotasDeEnvio } from './rotas';
 import { dth, Flash, Head } from '@/components/ui';
 import { addEndpoint, createApiKey, createInbound, removeEndpoint, saveConnection, testEndpoint, testTwilio } from '../actions';
 
@@ -24,6 +28,7 @@ export default async function Integracoes() {
   const deliveries = eps.length ? await db.select().from(schema.webhookDeliveries).where(inArray(schema.webhookDeliveries.endpointId, eps.map((e) => e.id))).orderBy(desc(schema.webhookDeliveries.createdAt)).limit(15) : [];
   const events = await db.select().from(schema.inboundEvents).where(eq(schema.inboundEvents.orgId, s.org)).orderBy(desc(schema.inboundEvents.receivedAt)).limit(10);
   const keys = await db.select().from(schema.apiKeys).where(eq(schema.apiKeys.orgId, s.org));
+  const [rotas, vgProbs, waProbs] = await Promise.all([estadoRotas(s.org), diagnosticoVonage(s.org).catch(() => []), diagnosticoWa(s.org).catch(() => [])]);
   const twProbs = await diagnosticoTwilio(s.org).catch((e) => [`Erro ao ler a configuração: ${e instanceof Error ? e.message : e}`]);
   return (
     <>
@@ -48,6 +53,8 @@ export default async function Integracoes() {
           </form>); })}
       </div>
 
+      <RotasDeEnvio rotas={rotas} />
+
       {(() => { const tw = conns.find((x) => x.connector === 'twilio-rcs'), cfg = (tw?.config ?? {}) as Record<string, string>; return (
         <form action={saveConnection} className="card" id="twilio" style={{ marginBottom: 14 }}><input type="hidden" name="connector" value="twilio-rcs" /><input type="hidden" name="quota" value="0" />
           <h2>RCS real · Twilio (com SMS de reserva)</h2>
@@ -67,6 +74,9 @@ export default async function Integracoes() {
           <div className="row"><select name="enabled" defaultValue={tw?.enabled === false ? 'off' : 'on'} aria-label="Ativo"><option value="on">Ativo</option><option value="off">Pausado</option></select><button className="sm">Salvar</button><button className="sm pri" formAction={testTwilio}>Salvar e testar conexão</button></div>
           <p className="note"><a href="https://www.twilio.com/en-us/guidelines/br/rcs" target="_blank" rel="noreferrer">Requisitos do RCS no Brasil (CNPJ, aprovação da marca e das operadoras)</a></p>
         </form>); })()}
+
+      <QuadroVonage c={conns.find((x) => x.connector === 'vonage-rcs')} base={base} org={s.org} probs={vgProbs} />
+      <QuadroWhatsapp c={conns.find((x) => x.connector === 'whatsapp-cloud')} base={base} org={s.org} probs={waProbs} />
 
       <div className="card scroll" style={{ marginBottom: 14 }}><h2>Webhooks de entrada (leads)</h2>
         <p className="muted">Cada fonte recebe uma URL própria. Fontes genéricas assinam o corpo com HMAC-SHA256: header <code className="k">X-Nexo-Timestamp</code> e <code className="k">X-Nexo-Signature: sha256=hex(HMAC(segredo, timestamp + &quot;.&quot; + corpo))</code>. A Meta usa a assinatura dela (X-Hub-Signature-256).</p>

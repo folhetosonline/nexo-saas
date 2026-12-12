@@ -1,0 +1,79 @@
+import type { CSSProperties } from 'react';
+import { dth } from '@/components/ui';
+import { ROTAS, TARIFA_DATA, TARIFA_TWILIO_USD, TARIFA_WA, COTACAO_REF, brl, type EstadoRota } from '@/lib/broadcast/rotas';
+import { lerSegredo } from '@/lib/broadcast/vonage';
+import { lerSegredoWa } from '@/lib/broadcast/whatsapp';
+import { alternarRotaAction, saveRota, testVonage, testWhatsapp } from '../actions';
+
+type Conn = { connector: string; enabled: boolean; config: Record<string, unknown>; secret: string | null; lastError: string | null; lastRunAt: Date | null } | undefined;
+const SEM_AUTO = { autoComplete: 'off', spellCheck: false, 'data-1p-ignore': '', 'data-lpignore': 'true', 'data-form-type': 'other' } as const;
+const OCULTO = { WebkitTextSecurity: 'disc' } as CSSProperties;
+
+/** Quadro com uma chave liga/desliga por rota. Os broadcasts só saem por rota ligada. */
+export function RotasDeEnvio({ rotas }: { rotas: EstadoRota[] }) {
+  return (
+    <div className="card" id="rotas" style={{ marginBottom: 14 }}>
+      <h2>Rotas de envio (por onde os broadcasts saem)</h2>
+      <p className="muted">Ligue só as rotas que você quer usar. Com mais de uma rota de RCS ligada, você escolhe a rota em cada disparo no Broadcast. Desligar uma rota não apaga as credenciais.</p>
+      <table><tbody>{rotas.map((r) => (
+        <tr key={r.id}>
+          <td><b>{r.canal === 'rcs' ? 'RCS' : 'WhatsApp'} · {r.nome}</b><br /><span className="note">{ROTAS[r.id].resumo}</span></td>
+          <td className={r.ligada ? (r.configurada ? 'ok' : 'rC') : 'muted'}>{r.ligada ? (r.configurada ? 'Ligada e pronta' : 'Ligada, falta configurar') : 'Desligada'}{r.problema && r.ligada ? <><br /><span className="note">{r.problema}</span></> : null}</td>
+          <td className="n"><form action={alternarRotaAction}><input type="hidden" name="rota" value={r.id} /><input type="hidden" name="ligar" value={r.ligada ? '0' : '1'} />
+            <button className={`sm ${r.ligada ? '' : 'pri'}`} role="switch" aria-checked={r.ligada} aria-label={`${r.ligada ? 'Desligar' : 'Ligar'} ${r.nome}`}>{r.ligada ? 'Desligar' : 'Ligar'}</button></form>
+            <a className="note" href={`#${ROTAS[r.id].ancora}`}>configurar</a></td>
+        </tr>))}</tbody></table>
+      <p className="note">Tarifas de referência ({TARIFA_DATA}, sem impostos): WhatsApp marketing {brl(TARIFA_WA.MARKETING)} e utilidade {brl(TARIFA_WA.UTILITY)} por mensagem entregue (Meta, Brasil); Twilio RCS rica US$ {TARIFA_TWILIO_USD.rcsRica} (≈ {brl(TARIFA_TWILIO_USD.rcsRica * COTACAO_REF)}) e SMS US$ {TARIFA_TWILIO_USD.sms}; Vonage RCS sem preço público no Brasil: digite o do seu contrato no quadro da Vonage.</p>
+    </div>
+  );
+}
+
+export function QuadroVonage({ c, base, org, probs }: { c: Conn; base: string; org: string; probs: string[] }) {
+  const cfg = (c?.config ?? {}) as Record<string, string>, seg = lerSegredo(c?.secret);
+  const k = cfg.cbKey ? `&k=${cfg.cbKey}` : '';
+  return (
+    <form action={saveRota} className="card" id="vonage" style={{ marginBottom: 14 }}><input type="hidden" name="connector" value="vonage-rcs" />
+      <h2>RCS · Vonage (Messages API, com SMS de reserva)</h2>
+      <p className="muted">Segunda rota de RCS, ao lado da Twilio. A Vonage tenta o card RCS e, se o celular não tiver RCS (no Brasil a Vonage atende Android), manda SMS no mesmo pedido. Mesmas regras: só contatos com opt-in de SMS/RCS, PARE tira da lista e VOLTAR devolve.</p>
+      <div className={probs.length ? 'rD note' : 'note'} role="status"><b>Situação agora:</b> {probs.length ? <ul style={{ margin: '4px 0 0 18px' }}>{probs.map((p) => <li key={p}>{p}</li>)}</ul> : 'dados completos. Clique em “Salvar e testar conexão” para conferir com a Vonage.'}</div>
+      {c?.lastError && <p className="rD note">Último teste: {c.lastError.slice(0, 300)}</p>}
+      {c?.lastRunAt && <p className="note">Último disparo {dth(c.lastRunAt)}.</p>}
+      <p className="note">No painel da Vonage (dashboard.nexmo.com): 1) copie a <b>API Key</b> e o <b>API Secret</b> no topo; 2) em Applications › Create, ligue “Messages”, clique em “Generate public and private key” e guarde o <b>private.key</b>; 3) cole o <b>Application ID</b>; 4) peça o agente RCS (RBM) do Brasil com o CNPJ 64.483.888/0001-43 e, quando aprovado, vincule-o à Application e cole o <b>Agent ID</b>.</p>
+      <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="vg-key">API Key</label><input id="vg-key" name="cfg.apiKey" defaultValue={cfg.apiKey ?? ''} placeholder="ex.: a1b2c3d4" {...SEM_AUTO} /></div>
+        <div className="f" style={{ flex: 1 }}><label htmlFor="vg-sec">API Secret</label><input id="vg-sec" name="seg.apiSecret" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.apiSecret ? '•••••• salvo (deixe vazio para manter)' : ''} /></div></div>
+      <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="vg-app">Application ID</label><input id="vg-app" name="cfg.applicationId" defaultValue={cfg.applicationId ?? ''} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {...SEM_AUTO} /></div>
+        <div className="f" style={{ flex: 1 }}><label htmlFor="vg-agent">Agent ID do RCS (remetente)</label><input id="vg-agent" name="cfg.agentId" defaultValue={cfg.agentId ?? ''} placeholder="ID do agente RBM" {...SEM_AUTO} /></div></div>
+      <div className="f"><label htmlFor="vg-pk">Chave privada (conteúdo inteiro do private.key)</label><textarea id="vg-pk" name="seg.privateKey" rows={3} style={{ fontFamily: 'monospace', fontSize: 11 }} {...SEM_AUTO} placeholder={seg.privateKey ? '•••••• chave salva (deixe vazio para manter)' : '-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----'} /></div>
+      <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="vg-sms">Remetente do SMS de reserva (opcional)</label><input id="vg-sms" name="cfg.smsFrom" defaultValue={cfg.smsFrom ?? ''} placeholder="número Vonage, ex.: 5565..." /></div>
+        <div className="f" style={{ flex: 1 }}><label htmlFor="vg-tar">Preço por mensagem do seu contrato (R$)</label><input id="vg-tar" name="cfg.tarifa" defaultValue={cfg.tarifa ?? ''} placeholder="ex.: 0,35" inputMode="decimal" /></div></div>
+      <div className="f"><label htmlFor="vg-test">Números de teste (até 5; na Vonage, os celulares de teste precisam estar liberados no agente)</label><input id="vg-test" name="cfg.testNumbers" defaultValue={cfg.testNumbers ?? ''} placeholder="+55 65 99999-0000" /></div>
+      {cfg.cbKey && <p className="note">Na Application da Vonage, em Messages, cole: Inbound URL <code className="k">{base}/api/broadcast/vonage/entrada?org={org}{k}</code> e Status URL <code className="k">{base}/api/broadcast/vonage/status?org={org}{k}</code>.</p>}
+      <div className="row"><button className="sm">Salvar</button><button className="sm pri" formAction={testVonage}>Salvar e testar conexão</button><span className="note">{c?.enabled === false ? 'Rota desligada: ligue em “Rotas de envio”.' : ''}</span></div>
+      <p className="note"><a href="https://developer.vonage.com/en/messages/concepts/rcs-coverage" target="_blank" rel="noreferrer">Cobertura de RCS da Vonage</a> · <a href="https://www.vonage.com.br/communications-apis/messages/pricing/" target="_blank" rel="noreferrer">Preços</a></p>
+    </form>
+  );
+}
+
+export function QuadroWhatsapp({ c, base, org, probs }: { c: Conn; base: string; org: string; probs: string[] }) {
+  const cfg = (c?.config ?? {}) as Record<string, string>, seg = lerSegredoWa(c?.secret);
+  const url = `${base}/api/broadcast/whatsapp/webhook?org=${org}${!seg.appSecret && cfg.cbKey ? `&k=${cfg.cbKey}` : ''}`;
+  return (
+    <form action={saveRota} className="card" id="whatsapp" style={{ marginBottom: 14 }}><input type="hidden" name="connector" value="whatsapp-cloud" />
+      <h2>WhatsApp Business · Cloud API da Meta</h2>
+      <p className="muted">Disparo com templates aprovados pela Meta, direto na Cloud API (você paga só a tarifa da Meta, sem mensalidade de intermediário). Só recebem contatos com opt-in de WhatsApp; PARE tira da lista na hora. No Broadcast, o passo de WhatsApp mostra os templates, o custo por disparo e o custo total da base.</p>
+      <div className={probs.length ? 'rD note' : 'note'} role="status"><b>Situação agora:</b> {probs.length ? <ul style={{ margin: '4px 0 0 18px' }}>{probs.map((p) => <li key={p}>{p}</li>)}</ul> : 'dados completos. Clique em “Salvar e testar conexão” para conferir com a Meta.'}</div>
+      {c?.lastError && <p className="rD note">Último teste: {c.lastError.slice(0, 300)}</p>}
+      {c?.lastRunAt && <p className="note">Último disparo {dth(c.lastRunAt)}.</p>}
+      <p className="note">No developers.facebook.com: crie um app do tipo Empresa e adicione o produto WhatsApp. Em WhatsApp › Configuração da API ficam o <b>Phone Number ID</b> e o <b>WABA ID</b>. Para o token permanente: Gerenciador de Negócios › Usuários do sistema › Gerar token, com as permissões whatsapp_business_messaging e whatsapp_business_management. A verificação da empresa usa o CNPJ 64.483.888/0001-43.</p>
+      <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-pn">Phone Number ID</label><input id="wa-pn" name="cfg.phoneNumberId" defaultValue={cfg.phoneNumberId ?? ''} placeholder="só números" inputMode="numeric" {...SEM_AUTO} /></div>
+        <div className="f" style={{ flex: 1 }}><label htmlFor="wa-waba">WABA ID (conta do WhatsApp Business)</label><input id="wa-waba" name="cfg.wabaId" defaultValue={cfg.wabaId ?? ''} placeholder="só números" inputMode="numeric" {...SEM_AUTO} /></div></div>
+      <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-tk">Token de acesso permanente</label><input id="wa-tk" name="seg.token" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.token ? '•••••• salvo (deixe vazio para manter)' : 'EAA...'} /></div>
+        <div className="f" style={{ flex: 1 }}><label htmlFor="wa-as">Chave secreta do app (App Secret, recomendado)</label><input id="wa-as" name="seg.appSecret" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.appSecret ? '•••••• salvo' : 'Configurações do app › Básico'} /></div></div>
+      <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-test">Números de teste (até 5)</label><input id="wa-test" name="cfg.testNumbers" defaultValue={cfg.testNumbers ?? ''} placeholder="+55 65 99999-0000" /></div>
+        <div className="f" style={{ flex: 1 }}><label htmlFor="wa-tar">Preço por mensagem de marketing (R$, opcional)</label><input id="wa-tar" name="cfg.tarifa" defaultValue={cfg.tarifa ?? ''} placeholder={`vazio = tabela da Meta (${brl(TARIFA_WA.MARKETING)})`} inputMode="decimal" /></div></div>
+      {cfg.verifyToken && <p className="note">No app da Meta, em WhatsApp › Configuração › Webhook: URL de callback <code className="k">{url}</code>, token de verificação <code className="k">{cfg.verifyToken}</code>. Assine os campos <b>messages</b>.</p>}
+      <div className="row"><button className="sm">Salvar</button><button className="sm pri" formAction={testWhatsapp}>Salvar e testar conexão</button><span className="note">{c?.enabled === false ? 'Rota desligada: ligue em “Rotas de envio”.' : ''}</span></div>
+      <p className="note"><a href="https://developers.facebook.com/docs/whatsapp/pricing" target="_blank" rel="noreferrer">Preços oficiais da Meta</a> · Crie e escolha templates no próprio Broadcast, no passo de WhatsApp.</p>
+    </form>
+  );
+}

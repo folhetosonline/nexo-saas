@@ -8,7 +8,7 @@ import { DIMENSIONS, producerScore, rating, regionalScore } from '@/lib/engines/
 import { icpFit } from '@/lib/engines/icp';
 import { CADENCES } from '@/lib/cadences';
 import { Bar, brl, dt, dth, Head, Score, STAGES } from '@/components/ui';
-import { addNote, setPhone, setSmsOptIn, setStage, toggleCadence, updateOpp, updateOwn } from '../../actions';
+import { addNote, setPhone, setSmsOptIn, setStage, setWhatsappOptIn, toggleCadence, updateOpp, updateOwn } from '../../actions';
 
 export default async function Conta({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireSession();
@@ -58,6 +58,9 @@ export default async function Conta({ params }: { params: Promise<{ id: string }
             {c.smsOptIn
               ? <form action={setSmsOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="0" /><span className="ok note">SMS/RCS com opt-in{c.smsOptInAt ? ` desde ${dt(c.smsOptInAt)}` : ''}{c.smsOptInSource ? ` · ${c.smsOptInSource}` : ''}</span><button className="sm">Retirar opt-in</button></form>
               : <form action={setSmsOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="1" /><input name="origem" placeholder="Como autorizou (ex.: formulário da feira 10/12)" aria-label="Origem do opt-in" style={{ flex: 1 }} required /><button className="sm" disabled={!c.phone}>Registrar opt-in SMS/RCS</button></form>}
+            {c.whatsappOptIn
+              ? <form action={setWhatsappOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="0" /><span className="ok note">WhatsApp com opt-in</span><button className="sm">Retirar opt-in WhatsApp</button></form>
+              : <form action={setWhatsappOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="1" /><input name="origem" placeholder="Como autorizou o WhatsApp" aria-label="Origem do opt-in de WhatsApp" style={{ flex: 1 }} required /><button className="sm" disabled={!c.phone}>Registrar opt-in WhatsApp</button></form>}
           </div>) : <p className="muted">Nenhum decisor cadastrado.</p>}</div>
         </div>
         <div className="grid" style={{ alignContent: 'start' }}>

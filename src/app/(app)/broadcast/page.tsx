@@ -27,7 +27,7 @@ export default async function Broadcast() {
   }
   return (
     <>
-      <Head title="Broadcast" sub="Réguas em RCS, WhatsApp com agente, e-mail e LinkedIn (post, comentário, Messenger, InMail e convite de até 300 caracteres). RCS já envia de verdade (com SMS de reserva) para quem tem opt-in; os outros canais seguem em simulação." />
+      <Head title="Broadcast" sub="Réguas em RCS, WhatsApp com agente, e-mail e LinkedIn (post, comentário, Messenger, InMail e convite de até 300 caracteres). RCS (Twilio ou Vonage) e WhatsApp (Meta) enviam de verdade para quem tem opt-in, pelas rotas ligadas em Integrações; e-mail e LinkedIn seguem em simulação." />
       <BroadcastView publico={publico} vendedor={s.name?.split(' ')[0] || 'consultor NEXO'} podeEnviar={s.role === 'admin' || s.role === 'sdr'} />
     </>
   );

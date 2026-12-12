@@ -91,3 +91,8 @@ button.bc-sug{all:unset;cursor:pointer;border:1px solid #4C8BF5;color:#8fb4ff;bo
 .bc .bc-real h3 { margin: 0 0 6px; font-size: 14px; }
 .bc .bc-real table td { font-size: 12px; padding: 4px 6px; }
 .bc .bc-confirma { margin-top: 6px; padding: 10px; border: 1px solid var(--gold, #E0B04E); border-radius: 8px; }
+.bc .bc-rotas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+.bc .bc-rota { display: inline-block; padding: 2px 8px; border: 1px solid var(--line, #2a2f2c); border-radius: 999px; font-size: 12px; margin-right: 4px; }
+.bc .bc-custo, .bc .bc-custo-box { margin-top: 8px; }
+.bc .bc-custo-box { padding: 10px; border: 1px solid var(--line, #2a2f2c); border-radius: 8px; font-size: 13px; }
+.bc .bc-wa-previa { margin: 8px 0; padding: 10px; border-radius: 8px; background: rgba(37, 211, 102, .08); border: 1px solid rgba(37, 211, 102, .35); }

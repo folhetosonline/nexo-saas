@@ -5,7 +5,8 @@ import { CANAIS, CONDICOES, FORMATOS, LIMITES, LIMITES_MIDIA, MIDIAS, ORDEM_CANA
 import { REGUAS } from '@/lib/broadcast/reguas';
 import { perfilSimulado, simular, type Simulacao } from '@/lib/broadcast/simulacao';
 import { Preview } from './preview';
-import { EnvioReal } from './envio-real';
+import { RotasRcs } from './rotas-rcs';
+import { EnvioWhatsapp } from './envio-whatsapp';
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 const n = (v: number) => v.toLocaleString('pt-BR');
@@ -62,7 +63,7 @@ export function BroadcastView({ publico, vendedor, podeEnviar }: { publico: Cont
 
   return (
     <div className="bc">
-      <div className="bc-sim" role="note"><b>Simulação + RCS real.</b> “Simular régua” não envia nada. Passos de RCS têm também o envio de verdade (Twilio, com SMS de reserva), só para contatos com opt-in de SMS/RCS. WhatsApp, e-mail e LinkedIn seguem em simulação até serem conectados em Integrações.</div>
+      <div className="bc-sim" role="note"><b>Simulação + RCS real.</b> “Simular régua” não envia nada. Passos de RCS têm envio de verdade pela Twilio ou pela Vonage (com SMS de reserva), e passos de WhatsApp pela Cloud API da Meta com templates aprovados, sempre só para quem tem opt-in e só pelas rotas ligadas em Integrações. E-mail e LinkedIn seguem em simulação.</div>
 
       <div className="grid bc-top">
         <div className="card">
@@ -125,7 +126,8 @@ export function BroadcastView({ publico, vendedor, podeEnviar }: { publico: Cont
 
         <div className="card">
           {passo ? <Editor passo={passo} v={validacoes[passo.id]} amostra={contatoPrev} onChange={(p) => up(passo.id, p)} onRemove={() => remover(passo.id)} /> : <p className="muted">Escolha ou adicione um passo.</p>}
-          {passo?.canal === 'rcs' && <EnvioReal passo={passo} alvo={alvo} vendedor={vendedor} podeEnviar={podeEnviar} bloqueado={(validacoes[passo.id]?.erros.length ?? 0) > 0} />}
+          {passo?.canal === 'rcs' && <RotasRcs passo={passo} alvo={alvo} vendedor={vendedor} podeEnviar={podeEnviar} bloqueado={(validacoes[passo.id]?.erros.length ?? 0) > 0} />}
+          {passo?.canal === 'whatsapp' && <EnvioWhatsapp passo={passo} alvo={alvo} vendedor={vendedor} podeEnviar={podeEnviar} />}
         </div>
 
         <div className="card bc-prev-card">

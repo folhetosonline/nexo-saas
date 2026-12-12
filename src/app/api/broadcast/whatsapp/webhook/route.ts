@@ -1,0 +1,54 @@
+import { NextResponse } from 'next/server';
+import { and, eq } from 'drizzle-orm';
+import { db, schema } from '@/db';
+import { safeEqual } from '@/lib/crypto';
+import { PALAVRAS_SAIR, PALAVRAS_VOLTAR } from '@/lib/broadcast/envio';
+import { e164 } from '@/lib/broadcast/twilio';
+import { CONECTOR_WA, assinaturaMetaValida, carregarWa, enviarTextoWa } from '@/lib/broadcast/whatsapp';
+import { registrarResposta } from '@/lib/broadcast/rotas-estado';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WA_SAIU = 'NEXO: pronto, você saiu e não vai receber mais mensagens nossas por aqui. Se mudar de ideia, responda VOLTAR.';
+const WA_VOLTOU = 'NEXO: você voltou a receber nossas mensagens. Para sair a qualquer momento, responda PARE.';
+
+async function conexao(org: string) {
+  if (!UUID.test(org)) return null;
+  const [c] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, org), eq(schema.connections.connector, CONECTOR_WA))).limit(1);
+  return c ?? null;
+}
+
+/** Verificação do webhook pela Meta (hub.challenge). */
+export async function GET(req: Request) {
+  const u = new URL(req.url), c = await conexao(u.searchParams.get('org') ?? '');
+  const vt = typeof c?.config?.verifyToken === 'string' ? c.config.verifyToken : '';
+  if (u.searchParams.get('hub.mode') === 'subscribe' && vt && safeEqual(vt, u.searchParams.get('hub.verify_token') ?? '')) return new NextResponse(u.searchParams.get('hub.challenge') ?? '', { status: 200 });
+  return new NextResponse('token inválido', { status: 403 });
+}
+
+type Valor = { statuses?: { id: string; status: string; errors?: { code: number; title?: string; message?: string }[] }[]; messages?: { from: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: { button_reply?: { title: string } } }[] };
+
+/** Status de entrega (sent, delivered, read, failed) e respostas. PARE tira o opt-in de WhatsApp na hora; VOLTAR devolve. */
+export async function POST(req: Request) {
+  const u = new URL(req.url), org = u.searchParams.get('org') ?? '';
+  const corpo = await req.text();
+  const cfg = UUID.test(org) ? await carregarWa(org, { mesmoDesligada: true }).catch(() => null) : null;
+  if (!cfg) return new NextResponse('desconhecido', { status: 403 });
+  const okAssinatura = cfg.appSecret ? assinaturaMetaValida(cfg.appSecret, corpo, req.headers.get('x-hub-signature-256')) : !!cfg.cbKey && safeEqual(cfg.cbKey, u.searchParams.get('k') ?? '');
+  if (!okAssinatura) return new NextResponse('assinatura inválida', { status: 403 });
+  const p = JSON.parse(corpo || '{}') as { entry?: { changes?: { value?: Valor }[] }[] };
+  for (const v of (p.entry ?? []).flatMap((e) => e.changes ?? []).map((c) => c.value ?? {})) {
+    for (const st of v.statuses ?? []) {
+      const err = st.errors?.[0];
+      await db.update(schema.broadcastMessages).set({ status: st.status, updatedAt: new Date(), ...(err ? { errorCode: String(err.code), error: `Meta ${err.code}: ${err.message ?? err.title ?? ''}`.slice(0, 500) } : {}) })
+        .where(and(eq(schema.broadcastMessages.orgId, org), eq(schema.broadcastMessages.providerSid, st.id)));
+    }
+    for (const m of v.messages ?? []) {
+      const de = e164(`+${m.from}`), texto = (m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? '').slice(0, 1000);
+      if (!de || !texto) continue;
+      const sair = PALAVRAS_SAIR.test(texto), voltar = !sair && PALAVRAS_VOLTAR.test(texto);
+      const n = await registrarResposta(org, 'whatsapp', de, texto, sair ? 'sair' : voltar ? 'voltar' : null, 'WhatsApp');
+      if (sair || (voltar && n)) await enviarTextoWa(cfg, de, sair ? WA_SAIU : WA_VOLTOU).catch(() => null);
+    }
+  }
+  return NextResponse.json({ ok: true });
+}

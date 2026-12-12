@@ -239,3 +239,97 @@ export async function setPhone(f: FormData) {
   await db.update(schema.contacts).set({ phone: phone || null, ...(phone !== (c.phone ?? '') ? { smsOptIn: false } : {}) }).where(eq(schema.contacts.id, c.id));
   revalidatePath(`/contatos/${c.accountId}`);
 }
+
+/* ---------- Rotas de envio: chave liga/desliga, Vonage RCS e WhatsApp Cloud API ---------- */
+const ROTAS_IDS = ['twilio-rcs', 'vonage-rcs', 'whatsapp-cloud'] as const;
+type RotaConn = (typeof ROTAS_IDS)[number];
+
+/** Liga ou desliga uma rota. Só sai broadcast por rota ligada. */
+export async function alternarRotaAction(f: FormData) {
+  const s = await requireSession(['admin']);
+  const id = str(f, 'rota') as RotaConn;
+  if (!ROTAS_IDS.includes(id)) return;
+  const { alternarRota } = await import('@/lib/broadcast/rotas-estado');
+  const ligar = str(f, 'ligar') === '1';
+  await alternarRota(s.org, id, ligar);
+  await flash(`${ligar ? '✓ Ligada' : '○ Desligada'}: ${id === 'twilio-rcs' ? 'Twilio' : id === 'vonage-rcs' ? 'Vonage' : 'WhatsApp'}. ${ligar ? 'Os broadcasts podem sair por ela.' : 'Nenhum broadcast sai por ela até você ligar de novo.'}`);
+  revalidatePath('/integracoes'); revalidatePath('/broadcast');
+}
+
+/** Salva Vonage ou WhatsApp. Segredos (API Secret, chave privada, token, app secret) vão juntos, cifrados; campo vazio mantém o salvo. */
+export async function saveRota(f: FormData) {
+  const s = await requireSession(['admin']);
+  const connector = str(f, 'connector') as RotaConn;
+  if (connector !== 'vonage-rcs' && connector !== 'whatsapp-cloud') return;
+  const { decrypt } = await import('@/lib/crypto');
+  const [atual] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, connector))).limit(1);
+  const config: Record<string, unknown> = {};
+  for (const [k, v] of f.entries()) if (k.startsWith('cfg.') && String(v).trim()) config[k.slice(4)] = String(v).replace(/[​-‍﻿]/g, '').trim();
+  if (connector === 'whatsapp-cloud') for (const k of ['phoneNumberId', 'wabaId']) if (config[k]) config[k] = String(config[k]).replace(/\D/g, '');
+  config.cbKey = typeof atual?.config?.cbKey === 'string' ? atual.config.cbKey : token(24);
+  if (connector === 'whatsapp-cloud') config.verifyToken = typeof atual?.config?.verifyToken === 'string' ? atual.config.verifyToken : token(18);
+  let seg: Record<string, string> = {};
+  try { if (atual?.secret) seg = JSON.parse(decrypt(atual.secret)); } catch { seg = {}; }
+  for (const [k, v] of f.entries()) if (k.startsWith('seg.') && String(v).trim()) seg[k.slice(4)] = k === 'seg.privateKey' ? String(v).trim() : String(v).replace(/[\s​-‍﻿ ]/g, '');
+  const secret = Object.keys(seg).length ? encrypt(JSON.stringify(seg)) : null;
+  const enabled = atual ? atual.enabled : true;
+  await db.insert(schema.connections).values({ orgId: s.org, connector, config, secret, enabled, monthlyQuota: 0 })
+    .onConflictDoUpdate({ target: [schema.connections.orgId, schema.connections.connector], set: { config, secret, lastError: null } });
+  revalidatePath('/integracoes'); revalidatePath('/broadcast');
+}
+
+/** Salva e testa a Vonage: API Key/Secret (saldo), Application e a chave privada. */
+export async function testVonage(f: FormData) {
+  try { await saveRota(f); } catch (e) { await flash(`✕ Não deu para salvar: ${e instanceof Error ? e.message : e}`); revalidatePath('/integracoes'); return; }
+  const s = await requireSession(['admin']);
+  const { carregarVonage, diagnosticoVonage, testarVonage } = await import('@/lib/broadcast/vonage');
+  let msg: string, ok = false;
+  try {
+    const probs = (await diagnosticoVonage(s.org)).filter((p) => !/desligada/.test(p));
+    const cfg = probs.length ? null : await carregarVonage(s.org);
+    if (probs.length) msg = `Ainda não dá para conectar. ${probs.join(' ')}`;
+    else if (!cfg) msg = 'Os dados estão completos, mas a rota está desligada. Ligue a chave da Vonage em “Rotas de envio” e teste de novo.';
+    else { const r = await testarVonage(cfg); ok = true; msg = `Conexão OK com a Vonage: saldo de ${r.saldo.toFixed(2)} (na moeda da conta), Application “${r.app}”${r.temMessages ? '' : ' (atenção: ative a capacidade Messages nela)'}. Chave privada conferida.`; }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    msg = /401|unauthor|invalid credentials/i.test(m) ? 'A Vonage não aceitou a API Key com esse API Secret. Copie os dois de novo em API Settings.' : /404/.test(m) ? 'A Vonage não achou essa Application nesta conta. Confira o Application ID.' : /pkcs8|key|asn1|decode/i.test(m) ? 'A chave privada não pôde ser lida. Cole o conteúdo inteiro do arquivo private.key, com as linhas BEGIN e END.' : `A Vonage recusou: ${m}`;
+  }
+  await db.update(schema.connections).set({ lastError: ok ? null : msg }).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'vonage-rcs')));
+  await flash(`${ok ? '✓' : '✕'} ${msg}`);
+  revalidatePath('/integracoes');
+}
+
+/** Salva e testa o WhatsApp: lê o número na Meta e conta os templates aprovados. */
+export async function testWhatsapp(f: FormData) {
+  try { await saveRota(f); } catch (e) { await flash(`✕ Não deu para salvar: ${e instanceof Error ? e.message : e}`); revalidatePath('/integracoes'); return; }
+  const s = await requireSession(['admin']);
+  const { carregarWa, diagnosticoWa, listarTemplates, testarWa } = await import('@/lib/broadcast/whatsapp');
+  let msg: string, ok = false;
+  try {
+    const probs = (await diagnosticoWa(s.org)).filter((p) => !/desligada/.test(p));
+    const cfg = probs.length ? null : await carregarWa(s.org, { mesmoDesligada: true });
+    if (!cfg) msg = `Ainda não dá para conectar. ${probs.join(' ')}`;
+    else {
+      const n = await testarWa(cfg), ts = await listarTemplates(cfg);
+      ok = true; msg = `Conexão OK com a Meta: número ${n.display_phone_number} (${n.verified_name})${n.quality_rating ? `, qualidade ${n.quality_rating}` : ''}. ${ts.filter((t) => t.status === 'APPROVED').length} template(s) aprovado(s) de ${ts.length}.`;
+    }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    msg = /190|token|OAuth/i.test(m) ? 'A Meta não aceitou o token. Gere um token permanente do Usuário do sistema com as permissões whatsapp_business_messaging e whatsapp_business_management.' : /100|does not exist|Unsupported get/i.test(m) ? 'A Meta não achou esse Phone Number ID ou WABA ID com esse token. Confira os dois em WhatsApp › Configuração da API.' : `A Meta recusou: ${m}`;
+  }
+  await db.update(schema.connections).set({ lastError: ok ? null : msg }).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'whatsapp-cloud')));
+  await flash(`${ok ? '✓' : '✕'} ${msg}`);
+  revalidatePath('/integracoes');
+}
+
+/** Registra (ou retira) o consentimento de WhatsApp de um decisor (LGPD e política da Meta). */
+export async function setWhatsappOptIn(f: FormData) {
+  const s = await requireSession(['admin', 'sdr']);
+  const id = str(f, 'contact'), on = str(f, 'on') === '1';
+  const [c] = await db.select().from(schema.contacts).where(and(eq(schema.contacts.id, id), eq(schema.contacts.orgId, s.org))).limit(1);
+  if (!c) return;
+  if (on && !c.phone) { await flash('Cadastre o celular do decisor antes de registrar o opt-in.'); return; }
+  await db.update(schema.contacts).set({ whatsappOptIn: on }).where(eq(schema.contacts.id, c.id));
+  await db.insert(schema.activities).values({ orgId: s.org, accountId: c.accountId, userId: s.uid, kind: 'sistema', body: on ? `Opt-in de WhatsApp registrado para ${c.name} por ${s.name} (${str(f, 'origem') || 'sem origem informada'})` : `Opt-in de WhatsApp retirado de ${c.name} por ${s.name}` });
+  revalidatePath(`/contatos/${c.accountId}`); revalidatePath('/broadcast');
+}
