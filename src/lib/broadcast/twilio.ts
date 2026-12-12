@@ -24,6 +24,22 @@ export function e164(tel: string | null | undefined): string | null {
 }
 export const mascarar = (n: string) => n.replace(/^(\+\d{4})\d+(\d{4})$/, '$1•••••$2');
 export const SID = { conta: /^AC[0-9a-f]{32}$/i, servico: /^MG[0-9a-f]{32}$/i };
+/** Tira espaços, quebras de linha e caracteres invisíveis que vêm junto ao copiar do Console da Twilio. */
+export const limparSid = (v: unknown) => String(v ?? '').replace(/[^A-Za-z0-9]/g, '');
+export const limparToken = (v: unknown) => String(v ?? '').replace(/[\s\u200B-\u200D\uFEFF\u00A0]/g, '');
+/** Explica um SID que não passou: tamanho e prefixo, sem mostrar o valor inteiro. Null = válido. */
+export function porqueSid(v: string, nome: string, pre: 'AC' | 'MG'): string | null {
+  if (!v) return `${nome} está vazio.`;
+  if ((pre === 'AC' ? SID.conta : SID.servico).test(v)) return null;
+  const p = v.slice(0, 2).toUpperCase();
+  const dica: Record<string, string> = {
+    SK: 'isso é o SID de uma API Key, não o Account SID', PN: 'isso é o SID de um número de telefone; o Messaging Service fica em Messaging › Services',
+    MG: 'isso é o Messaging Service SID; ele vai no outro campo', AC: 'isso é o Account SID; ele vai no outro campo',
+    XE: 'isso é o SID do remetente RCS; o que vai aqui é o Messaging Service que contém esse remetente', HX: 'isso é o SID de um Content Template',
+  };
+  const extra = p !== pre && dica[p] ? ` (${dica[p]})` : p !== pre ? ` (precisa começar com ${pre})` : v.length !== 34 ? ` (tem ${v.length} caracteres; precisa ter 34)` : ' (depois do prefixo só podem vir 0-9 e a-f)';
+  return `${nome} inválido: começa com “${v.slice(0, 2)}” e tem ${v.length} caracteres${extra}.`;
+}
 
 /** Remetente escolhido (ou o principal da organização). Sem remetente cadastrado, usa TWILIO_* do servidor, se houver. */
 export async function carregarTwilio(orgId: string, senderId?: string | null): Promise<TwilioCfg | null> {

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 
 type Rem = { id: string; nome: string; accountSid: string; messagingServiceSid: string; fallbackFrom: string | null; numeros: string[]; testNumbers: string[]; testes: string[]; principal: boolean; ativo: boolean; verificadoEm: string | null; status: string | null; lastError: string | null; webhook: string };
 type Pool = { conta: { nome: string; tipo: string; situacao: string }; servico: string; pool: { sms: string[]; rcs: string[] }; avisos: string[] };
@@ -54,7 +54,7 @@ function Linha({ r, onMuda }: { r: Rem; onMuda: () => void }) {
       </div>
       <details style={{ marginTop: 8 }}><summary className="note">Respostas, Auth Token e remoção</summary>
         <p className="note">Para receber respostas e o SAIR: no Messaging Service, em Integration › “Send a webhook”, cole <code className="k">{r.webhook}</code></p>
-        <div className="row"><input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Novo Auth Token" autoComplete="off" aria-label="Novo Auth Token" style={{ flex: 1 }} />
+        <div className="row"><input type="text" style={{ WebkitTextSecurity: 'disc', flex: 1 } as CSSProperties} spellCheck={false} data-1p-ignore="" data-lpignore="true" data-form-type="other" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Novo Auth Token" autoComplete="off" aria-label="Novo Auth Token" />
           <button className="sm" disabled={ocupado || token.length < 20} onClick={() => rodar(async () => { await api(`/api/remetentes/${r.id}`, { method: 'PATCH', body: { authToken: token } }); setToken(''); return 'Auth Token trocado. Clique em Testar conexão.'; })}>Trocar token</button></div>
         {!apagar ? <button className="sm" style={{ marginTop: 6 }} onClick={() => setApagar(true)}>Remover remetente</button>
           : <div className="row" style={{ marginTop: 6 }}><span className="rD note">Remover “{r.nome}”? O histórico de envios fica.</span><button className="sm" disabled={ocupado} onClick={() => rodar(async () => { await api(`/api/remetentes/${r.id}`, { method: 'DELETE' }); })}>Sim, remover</button><button className="sm" onClick={() => setApagar(false)}>Cancelar</button></div>}
@@ -76,8 +76,8 @@ function Assistente({ onFim, primeiro }: { onFim: (ok: boolean) => void; primeir
       <ol className="row" style={{ listStyle: 'none', padding: 0, margin: '0 0 8px', gap: 12 }}>{PASSOS.map((p, i) => <li key={p} className={i === passo ? '' : 'muted'} style={i === passo ? { color: 'var(--gold)' } : undefined}>{i + 1}. {p}</li>)}</ol>
       {passo === 0 && (<>
         <p className="note">Abra o <a href="https://console.twilio.com" target="_blank" rel="noreferrer">Console da Twilio</a>. Na página inicial, no quadro <b>Account Info</b>, estão o Account SID (começa com AC) e o Auth Token (clique em “Show”).</p>
-        <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="w-ac">Account SID</label><input id="w-ac" value={ac} onChange={(e) => setAc(e.target.value.trim())} placeholder="AC..." autoComplete="off" /></div>
-          <div className="f" style={{ flex: 1 }}><label htmlFor="w-tk">Auth Token</label><input id="w-tk" type="password" value={tk} onChange={(e) => setTk(e.target.value.trim())} autoComplete="off" /></div></div>
+        <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="w-ac">Account SID</label><input id="w-ac" value={ac} onChange={(e) => setAc(e.target.value.trim())} placeholder="AC..." autoComplete="off" spellCheck={false} data-1p-ignore="" data-lpignore="true" data-form-type="other" /></div>
+          <div className="f" style={{ flex: 1 }}><label htmlFor="w-tk">Auth Token</label><input id="w-tk" type="text" style={{ WebkitTextSecurity: 'disc' } as CSSProperties} spellCheck={false} data-1p-ignore="" data-lpignore="true" data-form-type="other" value={tk} onChange={(e) => setTk(e.target.value.trim())} autoComplete="off" /></div></div>
         <div className="row"><button className="sm pri" disabled={ocupado || !ac || !tk} onClick={() => vai(async () => { const j = await api<{ conta: { nome: string; tipo: string }; servicos: { sid: string; nome: string }[] }>('/api/remetentes/verificar', { method: 'POST', body: { accountSid: ac, authToken: tk } }); setConta(j.conta); setServicos(j.servicos); setMg(j.servicos[0]?.sid ?? ''); setPasso(1); })}>{ocupado ? 'Verificando…' : 'Verificar conta'}</button><button className="sm" onClick={() => onFim(false)}>Cancelar</button></div>
       </>)}
       {passo === 1 && (<>
