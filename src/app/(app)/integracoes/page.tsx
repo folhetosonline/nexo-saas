@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
@@ -40,7 +41,7 @@ export default async function Integracoes() {
             <p className="note">{c?.secret ? 'Credencial salva (cifrada). ' : ''}{miss.length ? `Servidor sem ${miss.join(', ')}. ` : ''}{c?.lastRunAt ? `Última coleta ${dth(c.lastRunAt)}. ` : ''}{c ? `Uso no mês: ${c.usedThisMonth}/${c.monthlyQuota}.` : ''}</p>
             {c?.lastError && <p className="rD note">{c.lastError.slice(0, 200)}</p>}
             {(CFG[meta.id] ?? []).map(([k, l]) => <div className="f" key={k}><label htmlFor={`${meta.id}-${k}`}>{l}</label>{k === 'feeds' ? <textarea id={`${meta.id}-${k}`} name={`cfg.${k}`} defaultValue={((c?.config?.feeds as string[]) ?? []).join('\n')} /> : <input id={`${meta.id}-${k}`} name={`cfg.${k}`} defaultValue={String(c?.config?.[k] ?? '')} />}</div>)}
-            {SECRET_LABEL[meta.id] ? <div className="f"><label htmlFor={`${meta.id}-s`}>{SECRET_LABEL[meta.id]}</label><input id={`${meta.id}-s`} name="secret" type="password" autoComplete="off" placeholder={c?.secret ? '•••••• (deixe vazio para manter)' : ''} /></div> : null}
+            {SECRET_LABEL[meta.id] ? <div className="f"><label htmlFor={`${meta.id}-s`}>{SECRET_LABEL[meta.id]}</label><input id={`${meta.id}-s`} name="secret" type="text" style={{ WebkitTextSecurity: 'disc' } as CSSProperties} autoComplete="off" spellCheck={false} data-1p-ignore="" data-lpignore="true" data-form-type="other" placeholder={c?.secret ? '•••••• (deixe vazio para manter)' : ''} /></div> : null}
             <div className="row"><div className="f"><label htmlFor={`${meta.id}-q`}>Cota mensal de coletas</label><input id={`${meta.id}-q`} name="quota" type="number" defaultValue={c?.monthlyQuota ?? 400} /></div>
               <select name="enabled" defaultValue={c?.enabled === false ? 'off' : 'on'} aria-label="Ativo"><option value="on">Ativo</option><option value="off">Pausado</option></select><button className="sm pri">Salvar</button></div>
             <p className="note"><a href={meta.docs} target="_blank" rel="noreferrer">Como obter a credencial</a></p>
@@ -55,9 +56,9 @@ export default async function Integracoes() {
           <Flash />
           <div className={twProbs.length ? 'rD note' : 'note'} role="status"><b>Situação agora:</b> {twProbs.length ? <ul style={{ margin: '4px 0 0 18px' }}>{twProbs.map((p) => <li key={p}>{p}</li>)}</ul> : 'dados completos (Account SID, Auth Token e Messaging Service salvos). Clique em “Salvar e testar conexão” para confirmar com a Twilio.'}</div>
           {tw?.lastError && <p className="rD note">Último teste: {tw.lastError.slice(0, 300)}</p>}
-          <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="tw-ac">Account SID</label><input id="tw-ac" name="cfg.accountSid" defaultValue={cfg.accountSid ?? ''} placeholder="AC..." autoComplete="off" /></div>
+          <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="tw-ac">Account SID</label><input id="tw-ac" name="cfg.accountSid" defaultValue={cfg.accountSid ?? ''} placeholder="AC..." autoComplete="off" spellCheck={false} data-1p-ignore="" data-lpignore="true" data-form-type="other" /></div>
             <div className="f" style={{ flex: 1 }}><label htmlFor="tw-tk">Auth Token</label><input id="tw-tk" name="secret" type="password" autoComplete="off" placeholder={tw?.secret ? '•••••• (deixe vazio para manter)' : ''} /></div></div>
-          <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="tw-ms">Messaging Service SID (com o remetente RCS e um número de SMS)</label><input id="tw-ms" name="cfg.messagingServiceSid" defaultValue={cfg.messagingServiceSid ?? ''} placeholder="MG..." autoComplete="off" /></div>
+          <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="tw-ms">Messaging Service SID (com o remetente RCS e um número de SMS)</label><input id="tw-ms" name="cfg.messagingServiceSid" defaultValue={cfg.messagingServiceSid ?? ''} placeholder="MG..." autoComplete="off" spellCheck={false} data-1p-ignore="" data-lpignore="true" data-form-type="other" /></div>
             <div className="f" style={{ flex: 1 }}><label htmlFor="tw-fb">Número de SMS de reserva (opcional)</label><input id="tw-fb" name="cfg.fallbackFrom" defaultValue={cfg.fallbackFrom ?? ''} placeholder="+55..." /></div></div>
           <div className="f"><label htmlFor="tw-test">Números de teste (até 5, separados por vírgula; só celulares de quem autorizou receber)</label><input id="tw-test" name="cfg.testNumbers" defaultValue={cfg.testNumbers ?? ''} placeholder="+55 65 99999-0000" /></div>
           <p className="note">No Messaging Service, em Integration, cole em “Send a webhook” (mensagens recebidas): <code className="k">{base}/api/broadcast/rcs/entrada?org={s.org}</code>. O status de entrega já vai em cada envio.</p>
