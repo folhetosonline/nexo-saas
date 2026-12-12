@@ -106,7 +106,7 @@ export default function Termos() {
       <section id="alteracoes">
         <h2>5. Alterações e contato</h2>
         <p>Quando este documento mudar, a versão e a data acima serão atualizadas e pediremos um novo aceite no próximo acesso.</p>
-        <p>Encarregado de dados (DPO) e dúvidas sobre privacidade: {TERMOS_CONTATO}.</p>
+        <p>Encarregado de dados (DPO) e dúvidas sobre privacidade: {TERMOS_CONTATO.includes('@') ? <a href={`mailto:${TERMOS_CONTATO}`}>{TERMOS_CONTATO}</a> : TERMOS_CONTATO}. Para exercer seus direitos, escreva para esse e-mail.</p>
         <p>Foro: comarca do domicílio do usuário, quando consumidor; nos demais casos, o foro indicado no contrato com a sua empresa. Lei aplicável: legislação brasileira.</p>
       </section>
 
