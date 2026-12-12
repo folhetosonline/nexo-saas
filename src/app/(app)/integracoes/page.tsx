@@ -50,14 +50,15 @@ export default async function Integracoes() {
           <h2>RCS real · Twilio (com SMS de reserva)</h2>
           <p className="muted">Disparo de verdade do Broadcast. A Twilio tenta RCS com remetente verificado e, se o celular não tiver RCS, entrega SMS. Só recebem contatos com opt-in de SMS/RCS registrado; quem responde SAIR sai na hora.</p>
           <p className="note">{tw?.secret ? 'Auth Token salvo (cifrado). ' : ''}{tw?.lastRunAt ? `Último disparo ${dth(tw.lastRunAt)}. ` : ''}</p>
-          {tw?.lastError && <p className="rD note">{tw.lastError.slice(0, 300)}</p>}
+          <Flash />
+          {tw?.lastError && <p className="rD note">Último teste: {tw.lastError.slice(0, 300)}</p>}
           <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="tw-ac">Account SID</label><input id="tw-ac" name="cfg.accountSid" defaultValue={cfg.accountSid ?? ''} placeholder="AC..." autoComplete="off" /></div>
             <div className="f" style={{ flex: 1 }}><label htmlFor="tw-tk">Auth Token</label><input id="tw-tk" name="secret" type="password" autoComplete="off" placeholder={tw?.secret ? '•••••• (deixe vazio para manter)' : ''} /></div></div>
           <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="tw-ms">Messaging Service SID (com o remetente RCS e um número de SMS)</label><input id="tw-ms" name="cfg.messagingServiceSid" defaultValue={cfg.messagingServiceSid ?? ''} placeholder="MG..." autoComplete="off" /></div>
             <div className="f" style={{ flex: 1 }}><label htmlFor="tw-fb">Número de SMS de reserva (opcional)</label><input id="tw-fb" name="cfg.fallbackFrom" defaultValue={cfg.fallbackFrom ?? ''} placeholder="+55..." /></div></div>
           <div className="f"><label htmlFor="tw-test">Números de teste (até 5, separados por vírgula; só celulares de quem autorizou receber)</label><input id="tw-test" name="cfg.testNumbers" defaultValue={cfg.testNumbers ?? ''} placeholder="+55 65 99999-0000" /></div>
           <p className="note">No Messaging Service, em Integration, cole em “Send a webhook” (mensagens recebidas): <code className="k">{base}/api/broadcast/rcs/entrada?org={s.org}</code>. O status de entrega já vai em cada envio.</p>
-          <div className="row"><select name="enabled" defaultValue={tw?.enabled === false ? 'off' : 'on'} aria-label="Ativo"><option value="on">Ativo</option><option value="off">Pausado</option></select><button className="sm pri">Salvar</button><button className="sm" formAction={testTwilio} formNoValidate>Testar conexão</button></div>
+          <div className="row"><select name="enabled" defaultValue={tw?.enabled === false ? 'off' : 'on'} aria-label="Ativo"><option value="on">Ativo</option><option value="off">Pausado</option></select><button className="sm">Salvar</button><button className="sm pri" formAction={testTwilio}>Salvar e testar conexão</button></div>
           <p className="note"><a href="https://www.twilio.com/en-us/guidelines/br/rcs" target="_blank" rel="noreferrer">Requisitos do RCS no Brasil (CNPJ, aprovação da marca e das operadoras)</a></p>
         </form>); })()}
 

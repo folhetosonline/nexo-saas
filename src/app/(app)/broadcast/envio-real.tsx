@@ -18,7 +18,7 @@ const hora = (d: string) => new Date(d).toLocaleString('pt-BR', { day: '2-digit'
 export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado }: { passo: Passo; alvo: Contato[]; vendedor: string; podeEnviar: boolean; bloqueado: boolean }) {
   const [st, setSt] = useState<Estado | null>(null), [erroCarga, setErroCarga] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const [confirmando, setConfirmando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false), [numTeste, setNumTeste] = useState('');
   const carregar = useCallback(async () => {
     try { const r = await fetch('/api/broadcast/rcs', { cache: 'no-store' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); setSt(await r.json()); setErroCarga(null); }
     catch (e) { setErroCarga(e instanceof Error ? e.message : String(e)); }
@@ -33,7 +33,7 @@ export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado }: { pa
   const enviar = async (modo: 'teste' | 'contatos') => {
     setOcupado(true); setMsg(null);
     try {
-      const r = await fetch('/api/broadcast/rcs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passo, modo, vendedor, confirmar: modo === 'contatos', contatoIds: destino.map((x) => x.id) }) });
+      const r = await fetch('/api/broadcast/rcs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passo, modo, vendedor, numeroTeste: modo === 'teste' && numTeste.trim() ? numTeste.trim() : undefined, confirmar: modo === 'contatos', contatoIds: destino.map((x) => x.id) }) });
       const j = await r.json();
       if (!r.ok) setMsg({ ok: false, t: j.error ?? `Erro ${r.status}` });
       else { const falhas = (j.resultado as { status: string; erro?: string; para: string }[]).filter((x) => x.status === 'erro');
@@ -52,9 +52,10 @@ export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado }: { pa
         <p className="note">Sai como card RCS com remetente verificado; sem RCS no aparelho, a Twilio manda SMS de até {RCS_REAL.smsMax} caracteres. Toda mensagem leva “{RCS_REAL.optout}”.</p>
         {!podeEnviar && <p className="rC note">Seu perfil só visualiza. Disparo real é para administradores e SDRs.</p>}
         {errosReal.map((e) => <p key={e} className="rD note">✕ {e}</p>)}
-        <div className="row" style={{ marginTop: 6 }}>
-          <button className="sm" disabled={travado || !st.testes.length} onClick={() => enviar('teste')} title={st.testes.length ? undefined : 'Cadastre números de teste em Integrações'}>Enviar teste para {st.testes.length ? st.testes.join(', ') : 'número de teste'}</button>
-        </div>
+        <div className="f" style={{ marginTop: 6 }}><label htmlFor="bc-numteste">Celular para o teste</label>
+          <div className="row"><input id="bc-numteste" type="tel" inputMode="tel" value={numTeste} onChange={(e) => setNumTeste(e.target.value)} placeholder={st.testes.length ? `vazio = ${st.testes.join(', ')}` : '(65) 99999-0000'} style={{ flex: 1, minWidth: 160 }} />
+            <button className="sm" disabled={travado || (!numTeste.trim() && !st.testes.length)} onClick={() => enviar('teste')}>Enviar teste</button></div>
+          <p className="note" style={{ margin: '4px 0 0' }}>Digite qualquer celular seu (com DDD). Se deixar vazio, vai para os números de teste salvos em Integrações.</p></div>
         <p className="note" style={{ marginTop: 8 }}>{destino.length} contato(s) deste público têm celular com opt-in de SMS/RCS{destino.length === RCS_REAL.lote ? ` (máximo de ${RCS_REAL.lote} por disparo)` : ''}. Registre o opt-in na ficha de cada contato.</p>
         {destino.length > 0 && (!confirmando
           ? <button className="sm pri" disabled={travado} onClick={() => setConfirmando(true)}>Disparar para {destino.length} contato(s)</button>

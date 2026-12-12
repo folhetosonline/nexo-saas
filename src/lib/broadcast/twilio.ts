@@ -41,10 +41,11 @@ export async function carregarTwilio(orgId: string): Promise<TwilioCfg | null> {
 const basic = (c: TwilioCfg) => `Basic ${Buffer.from(`${c.accountSid}:${c.authToken}`).toString('base64')}`;
 
 async function twilio<T>(c: TwilioCfg, url: string, init: { form?: Record<string, string>; json?: unknown; method?: string }): Promise<T> {
+  const method = init.method ?? 'POST', get = method === 'GET';
   const res = await fetch(url, {
-    method: init.method ?? 'POST',
-    headers: { authorization: basic(c), ...(init.json ? { 'content-type': 'application/json' } : { 'content-type': 'application/x-www-form-urlencoded' }) },
-    body: init.json ? JSON.stringify(init.json) : new URLSearchParams(init.form ?? {}).toString(),
+    method,
+    headers: { authorization: basic(c), ...(get ? {} : init.json ? { 'content-type': 'application/json' } : { 'content-type': 'application/x-www-form-urlencoded' }) },
+    body: get ? undefined : init.json ? JSON.stringify(init.json) : new URLSearchParams(init.form ?? {}).toString(),
     signal: AbortSignal.timeout(20000),
   });
   const body = await res.json().catch(() => ({})) as T & { message?: string; code?: number };

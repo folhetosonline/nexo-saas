@@ -45,7 +45,7 @@ export async function POST(req: Request) {
   const s = await getSession();
   if (!s) return NextResponse.json({ error: 'sem sessão' }, { status: 401 });
   if (!PODE.includes(s.role)) return NextResponse.json({ error: 'Só administradores e SDRs fazem disparo real.' }, { status: 403 });
-  const b = await req.json().catch(() => null) as { passo?: Passo; modo?: 'teste' | 'contatos'; contatoIds?: string[]; confirmar?: boolean; vendedor?: string } | null;
+  const b = await req.json().catch(() => null) as { passo?: Passo; modo?: 'teste' | 'contatos'; contatoIds?: string[]; confirmar?: boolean; vendedor?: string; numeroTeste?: string } | null;
   if (!b?.passo || (b.modo !== 'teste' && b.modo !== 'contatos')) return NextResponse.json({ error: 'pedido inválido' }, { status: 400 });
   const passo: Passo = { id: String(b.passo.id ?? 'p'), dia: 0, canal: b.passo.canal, condicao: 'todos', titulo: String(b.passo.titulo ?? ''), texto: String(b.passo.texto ?? ''), botoes: String(b.passo.botoes ?? ''), formato: b.passo.formato, midia: b.passo.midia };
   const erros = [...errosEnvioReal(passo), ...validar(passo, []).erros];
@@ -59,8 +59,12 @@ export async function POST(req: Request) {
 
   let alvos: { to: string; contato: Contato; accountId: string | null }[];
   if (b.modo === 'teste') {
-    if (!cfg.testNumbers.length) return NextResponse.json({ error: 'Cadastre pelo menos um número de teste em Integrações › Twilio RCS.' }, { status: 400 });
-    alvos = cfg.testNumbers.slice(0, 5).map((to) => ({ to, accountId: null, contato: { id: 'teste', nome: 'Teste NEXO', cargo: null, empresa: 'Fazenda Teste', contaId: '', tipo: 'produtor', municipio: 'Lucas do Rio Verde', uf: 'MT', cultura: 'Soja', areaHa: 1000, etapa: null, email: null, telefone: to, whatsappOptIn: false, optOut: false } }));
+    // número digitado na hora pelo próprio usuário vale como o consentimento dele para o teste
+    const digitado = b.numeroTeste ? e164(b.numeroTeste) : null;
+    if (b.numeroTeste && !digitado) return NextResponse.json({ error: 'Número de teste inválido. Use DDD e número, por exemplo (65) 99999-0000 ou +55 65 99999-0000.' }, { status: 400 });
+    const nums = digitado ? [digitado] : cfg.testNumbers.slice(0, 5);
+    if (!nums.length) return NextResponse.json({ error: 'Digite o número para o teste.' }, { status: 400 });
+    alvos = nums.map((to) => ({ to, accountId: null, contato: { id: 'teste', nome: 'Teste NEXO', cargo: null, empresa: 'Fazenda Teste', contaId: '', tipo: 'produtor', municipio: 'Lucas do Rio Verde', uf: 'MT', cultura: 'Soja', areaHa: 1000, etapa: null, email: null, telefone: to, whatsappOptIn: false, optOut: false } }));
   } else {
     if (b.confirmar !== true) return NextResponse.json({ error: 'Confirme o disparo.' }, { status: 400 });
     const ids = [...new Set((b.contatoIds ?? []).map(String))].slice(0, RCS_REAL.lote);
