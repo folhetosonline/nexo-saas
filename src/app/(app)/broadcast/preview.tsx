@@ -27,7 +27,7 @@ export function Preview({ passo, c, vendedor, conversa }: { passo: Passo; c: Con
               <div className={`bc-b out ${passo.formato === 'midia' ? 'media' : ''}`}>
                 {passo.formato === 'midia' && <Video id={passo.midia} />}
                 <small className="bc-tpl">Template · Marketing{passo.formato === 'midia' ? ' · vídeo no cabeçalho' : ''}</small><Txt t={f(passo.texto)} />
-                <small className="bc-foot">NEXO · responda SAIR para não receber</small><span className="bc-meta">09:12 ✓✓</span>
+                <small className="bc-foot">NEXO · responda PARE para não receber</small><span className="bc-meta">09:12 ✓✓</span>
               </div>
               {botoes(passo.botoes).map((b) => <button key={b} className="bc-qr" onClick={() => enviar(b)}>↩ {b}</button>)}
             </>)}

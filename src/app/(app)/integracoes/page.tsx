@@ -51,7 +51,7 @@ export default async function Integracoes() {
       {(() => { const tw = conns.find((x) => x.connector === 'twilio-rcs'), cfg = (tw?.config ?? {}) as Record<string, string>; return (
         <form action={saveConnection} className="card" id="twilio" style={{ marginBottom: 14 }}><input type="hidden" name="connector" value="twilio-rcs" /><input type="hidden" name="quota" value="0" />
           <h2>RCS real · Twilio (com SMS de reserva)</h2>
-          <p className="muted">Disparo de verdade do Broadcast. A Twilio tenta RCS com remetente verificado e, se o celular não tiver RCS, entrega SMS. Só recebem contatos com opt-in de SMS/RCS registrado; quem responde SAIR sai na hora.</p>
+          <p className="muted">Disparo de verdade do Broadcast. A Twilio tenta RCS com remetente verificado e, se o celular não tiver RCS, entrega SMS. Só recebem contatos com opt-in de SMS/RCS registrado; quem responde PARE (ou SAIR, STOP) sai na hora e VOLTAR volta a receber.</p>
           <p className="note">{tw?.secret ? `${cfg.apiKeySid ? 'API Key Secret' : 'Auth Token'} salvo (cifrado). ` : ''}{tw?.lastRunAt ? `Último disparo ${dth(tw.lastRunAt)}. ` : ''}</p>
           <Flash />
           <div className={twProbs.length ? 'rD note' : 'note'} role="status"><b>Situação agora:</b> {twProbs.length ? <ul style={{ margin: '4px 0 0 18px' }}>{twProbs.map((p) => <li key={p}>{p}</li>)}</ul> : 'dados completos (Account SID, Auth Token e Messaging Service salvos). Clique em “Salvar e testar conexão” para confirmar com a Twilio.'}</div>

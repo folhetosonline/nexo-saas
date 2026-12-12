@@ -1,8 +1,12 @@
 import { MIDIAS, preencher, type Contato, type Passo } from './canais';
 
 /** Regras do envio real de RCS (Twilio): limites do twilio/card e do SMS de reserva. */
-export const RCS_REAL = { titulo: 200, corpo: 1600, botoes: 4, botao: 20, smsMax: 160, lote: 50, optout: 'Responda SAIR para não receber.' };
-export const PALAVRAS_SAIR = /^\s*(sair|parar|pare|stop|cancelar|descadastrar|remover)\b/i;
+export const RCS_REAL = { titulo: 200, corpo: 1600, botoes: 4, botao: 20, smsMax: 160, lote: 50, optout: 'Responda PARE para não receber.' };
+export const PALAVRAS_SAIR = /^\s*(sair|parar|pare|stop|cancelar|descadastrar|remover|unsubscribe|end|quit)\b/i;
+export const PALAVRAS_VOLTAR = /^\s*(voltar|entrar|start|unstop)\b/i;
+/** Confirmação obrigatória (Google RBM): saiu e não recebe mais nada até pedir para voltar. */
+export const MSG_SAIU = 'NEXO: pronto, você saiu e não vai receber mais mensagens nossas por aqui. Se mudar de ideia, responda VOLTAR.';
+export const MSG_VOLTOU = 'NEXO: você voltou a receber nossas mensagens. Para sair a qualquer momento, responda PARE.';
 
 const VAR = /\{\{\s*(\w+)\s*\}\}/g;
 const botoesDe = (b?: string) => (b ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
@@ -42,7 +46,7 @@ export function montarConteudo(p: Passo, appUrl: string) {
   const m = MIDIAS[p.midia ?? 'maquinario'] ?? MIDIAS.maquinario;
   const media = appUrl ? [`${appUrl.replace(/\/$/, '')}${p.formato === 'midia' ? m.video : m.poster}`] : undefined;
   const actions = botoesDe(p.botoes).slice(0, RCS_REAL.botoes).map((b, i) => ({ type: 'QUICK_REPLY' as const, title: b.slice(0, RCS_REAL.botao), id: `b${i + 1}` }));
-  const sufixo = ' Resp. SAIR p/ sair';
+  const sufixo = ' Resp. PARE p/ sair';
   const sms = `${cortar(num(`${p.titulo ?? ''}: ${p.texto.replace(/\s+/g, ' ').trim()}`), RCS_REAL.smsMax - sufixo.length)}${sufixo}`;
   const variaveis = Object.fromEntries(nomes.map((k, i) => [String(i + 1), k]));
   const card = { title: titulo, body: corpo, ...(media ? { media } : {}), actions };

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
-import { RCS_REAL, PALAVRAS_SAIR, errosEnvioReal, montarConteudo, valoresPara } from '@/lib/broadcast/envio';
+import { RCS_REAL, PALAVRAS_SAIR, PALAVRAS_VOLTAR, errosEnvioReal, montarConteudo, valoresPara } from '@/lib/broadcast/envio';
 import type { Contato, Passo } from '@/lib/broadcast/canais';
 import { e164, assinaturaValida } from '@/lib/broadcast/twilio';
 
@@ -21,11 +21,11 @@ describe('RCS real (Twilio)', () => {
     expect(conteudo.card.actions.map((a) => a.title)).toEqual(['Quero simular', 'Agora não']);
     expect(valoresPara(nomes, c, 'Ana')).toEqual({ 1: 'Carla', 2: '1.138 ha', 3: 'soja', 4: 'Sorriso' });
   });
-  it('SMS de reserva cabe em 160 e leva o SAIR', () => {
+  it('SMS de reserva cabe em 160 e leva o PARE', () => {
     const longo = { ...passo, texto: 'x '.repeat(400) + '{{municipio}}' };
     const { conteudo } = montarConteudo(longo, '');
     expect(conteudo.sms.length).toBeLessThanOrEqual(RCS_REAL.smsMax);
-    expect(conteudo.sms).toMatch(/SAIR/);
+    expect(conteudo.sms).toMatch(/PARE/);
     expect(conteudo.sms).not.toMatch(/\{\{[^}]*$/);
   });
   it('vídeo usa o mp4 e carrossel é recusado', () => {
@@ -37,6 +37,7 @@ describe('RCS real (Twilio)', () => {
   it('reconhece pedidos de saída', () => {
     for (const t of ['SAIR', 'parar', ' Stop', 'Cancelar por favor']) expect(PALAVRAS_SAIR.test(t)).toBe(true);
     expect(PALAVRAS_SAIR.test('Quero simular')).toBe(false);
+    for (const t of ['PARE', 'VOLTAR', 'entrar']) expect(t === 'PARE' ? PALAVRAS_SAIR.test(t) : PALAVRAS_VOLTAR.test(t)).toBe(true);
   });
 });
 
