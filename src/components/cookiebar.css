@@ -1,0 +1,6 @@
+.cookiebar{position:fixed;left:16px;right:16px;bottom:16px;z-index:9999;max-width:760px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;background:#16201A;color:#ECE8DC;border:1px solid #223029;border-radius:14px;padding:14px 18px;box-shadow:0 12px 40px rgba(0,0,0,.45);font:14px/1.5 Inter,system-ui,sans-serif}
+.cookiebar p{margin:0;flex:1 1 320px;color:#A9B5AC}
+.cookiebar a{color:#E0B04E}
+.cookiebar .cb-btns{display:flex;gap:8px}
+.cookiebar button{font:500 14px Inter,sans-serif;min-height:40px;border-radius:10px;border:1px solid #223029;background:#111814;color:#ECE8DC;padding:0 16px;cursor:pointer}
+.cookiebar button.cb-ok{background:#E0B04E;border-color:#E0B04E;color:#14231A;font-weight:600}

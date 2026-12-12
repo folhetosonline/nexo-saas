@@ -29,6 +29,16 @@ export const users = pgTable('users', {
   createdAt: ts(),
 });
 
+/** Registro de cada aceite dos Termos de Uso e da Política de Privacidade (prova do consentimento, LGPD art. 8º). */
+export const termsAcceptances = pgTable('terms_acceptances', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  version: text().notNull(),
+  ip: text(),
+  userAgent: text(),
+  acceptedAt: ts(),
+}, (t) => [index('terms_acceptances_user_idx').on(t.userId)]);
+
 /** Chaves para a API REST pública (/api/v1). Guardamos só o hash. */
 export const apiKeys = pgTable('api_keys', {
   id: uuid().primaryKey().defaultRandom(),

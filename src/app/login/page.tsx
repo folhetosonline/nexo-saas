@@ -2,6 +2,16 @@ import { NexoWordmark } from '@/components/NexoWordmark';
 import '../globals.css';
 import { sql } from 'drizzle-orm';
 import { db, schema } from '@/db';
+import { TERMOS_VERSAO } from '@/lib/termos';
+
+function Aceite() {
+  return (
+    <label className="aceite">
+      <input type="checkbox" name="aceite" value={TERMOS_VERSAO} required />
+      <span>Li e aceito os <a href="/login/termos" target="_blank" rel="noreferrer">Termos de Uso e a Política de Privacidade</a>, inclusive o tratamento dos meus dados conforme a LGPD.</span>
+    </label>
+  );
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +34,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <div className="f"><label htmlFor="name">Seu nome</label><input id="name" name="name" required /></div>
             <div className="f"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" required /></div>
             <div className="f"><label htmlFor="password">Senha (mínimo 10 caracteres)</label><input id="password" name="password" type="password" minLength={10} required /></div>
-            {sp.erro && <p className="rD">Confira os dados.</p>}
+            <Aceite />
+            {sp.erro && <p className="rD">{sp.erro === 'termos' ? 'Para continuar, marque o aceite dos Termos de Uso e da Política de Privacidade.' : 'Confira os dados.'}</p>}
             <button className="pri">Criar workspace</button>
           </form>
         ) : (
@@ -32,11 +43,12 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <h2>Entrar</h2>
             <div className="f"><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" autoComplete="username" required /></div>
             <div className="f"><label htmlFor="password">Senha</label><input id="password" name="password" type="password" autoComplete="current-password" required /></div>
-            {sp.erro && <p className="rD">{sp.erro === 'fechado' ? 'Cadastro fechado: peça um convite ao administrador.' : 'E-mail ou senha incorretos.'}</p>}
+            <Aceite />
+            {sp.erro && <p className="rD">{sp.erro === 'termos' ? 'Para continuar, marque o aceite dos Termos de Uso e da Política de Privacidade.' : sp.erro === 'fechado' ? 'Cadastro fechado: peça um convite ao administrador.' : 'E-mail ou senha incorretos.'}</p>}
             <button className="pri">Entrar no workspace →</button>
           </form>
         )}
-        <p className="note">Acesso protegido no servidor. Sessão expira em 12 horas.</p>
+        <p className="note">Acesso protegido no servidor. Sessão expira em 12 horas. <a href="/login/termos">Termos e Privacidade</a></p>
       </section>
     </div>
   );
