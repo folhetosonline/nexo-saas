@@ -141,11 +141,12 @@ export async function saveConnection(f: FormData) {
   const s = await requireSession(['admin']);
   const connector = str(f, 'connector');
   const config: Record<string, unknown> = {};
-  const SIDS = new Set(['cfg.accountSid', 'cfg.messagingServiceSid']);
+  const SIDS = new Set(['cfg.accountSid', 'cfg.messagingServiceSid', 'cfg.apiKeySid']);
   for (const [k, v] of f.entries()) if (k.startsWith('cfg.') && String(v).trim()) config[k.slice(4)] = k === 'cfg.feeds' ? String(v).split(/\s+/).filter(Boolean) : SIDS.has(k) ? String(v).replace(/[^A-Za-z0-9]/g, '') : String(v).trim();
   const secret = connector === 'twilio-rcs' ? str(f, 'secret').replace(/[\s\u200B-\u200D\uFEFF\u00A0]/g, '') : str(f, 'secret');
   const [atual] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, connector))).limit(1);
   if (atual?.config?.templates) config.templates = atual.config.templates; // ContentSids já criados na Twilio
+  if (connector === 'twilio-rcs') config.cbKey = typeof atual?.config?.cbKey === 'string' ? atual.config.cbKey : token(24); // chave das URLs de retorno (modo API Key)
   await db.insert(schema.connections).values({ orgId: s.org, connector, config, secret: secret ? encrypt(secret) : null, enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 })
     .onConflictDoUpdate({ target: [schema.connections.orgId, schema.connections.connector], set: { config, ...(secret ? { secret: encrypt(secret) } : {}), enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 } });
   if (connector === 'twilio-rcs') await flash('✓ Dados da Twilio salvos. Clique em “Salvar e testar conexão” para conferir com a Twilio.');

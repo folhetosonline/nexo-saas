@@ -1,4 +1,5 @@
 import { carregarTwilio, assinaturaValida, type TwilioCfg } from '@/lib/broadcast/twilio';
+import { safeEqual } from '@/lib/crypto';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -10,5 +11,7 @@ export async function lerTwilio(req: Request): Promise<{ org: string; cfg: Twili
   if (!cfg) return null;
   const p = Object.fromEntries([...new URLSearchParams(await req.text())].map(([k, v]) => [k, v]));
   const publica = `${process.env.APP_URL.replace(/\/$/, '')}${u.pathname}${u.search}`;
+  // Com API Key não temos o Auth Token (que é o que a Twilio usa para assinar): vale a chave secreta da URL.
+  if (cfg.apiKeySid) return cfg.cbKey && safeEqual(cfg.cbKey, u.searchParams.get('k') ?? '') ? { org, cfg, p } : null;
   return assinaturaValida(cfg.authToken, publica, p, req.headers.get('x-twilio-signature')) ? { org, cfg, p } : null;
 }

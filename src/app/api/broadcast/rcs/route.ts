@@ -5,7 +5,7 @@ import { getSession } from '@/lib/auth';
 import { sha256 } from '@/lib/crypto';
 import { validar, type Contato, type Passo } from '@/lib/broadcast/canais';
 import { RCS_REAL, errosEnvioReal, montarConteudo, valoresPara } from '@/lib/broadcast/envio';
-import { CONECTOR, TwilioErro, carregarTwilio, contentSid, e164, enviarMensagem, mascarar } from '@/lib/broadcast/twilio';
+import { CONECTOR, TwilioErro, carregarTwilio, sufixoRetorno, contentSid, e164, enviarMensagem, mascarar } from '@/lib/broadcast/twilio';
 
 export const maxDuration = 60;
 const PODE = ['admin', 'sdr'];
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
   try { sid = await contentSid(s.org, cfg, hash, conteudo); }
   catch (e) { return NextResponse.json({ error: `A Twilio recusou o template: ${e instanceof Error ? e.message : e}` }, { status: 502 }); }
 
-  const callback = `${appUrl.replace(/\/$/, '')}/api/broadcast/rcs/status?org=${s.org}`;
+  const callback = `${appUrl.replace(/\/$/, '')}/api/broadcast/rcs/status?org=${s.org}${sufixoRetorno(cfg)}`;
   const resultado: { para: string; status: string; erro?: string }[] = [];
   for (const a of alvos) {
     const [m] = await db.insert(schema.broadcastMessages).values({ orgId: s.org, contactId: a.contato.id === 'teste' ? null : a.contato.id, userId: s.uid, to: a.to, teste: b.modo === 'teste', passo, status: 'enviando' }).returning();
