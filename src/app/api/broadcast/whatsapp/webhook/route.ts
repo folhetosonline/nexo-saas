@@ -25,6 +25,7 @@ export async function GET(req: Request) {
   return new NextResponse('token inválido', { status: 403 });
 }
 
+type StatusTemplate = { event?: string; message_template_id?: number; message_template_name?: string; message_template_language?: string; reason?: string; new_category?: string; previous_category?: string };
 type Valor = { statuses?: { id: string; status: string; errors?: { code: number; title?: string; message?: string }[] }[]; messages?: { from: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: { button_reply?: { title: string } } }[] };
 
 /** Status de entrega (sent, delivered, read, failed) e respostas. PARE tira o opt-in de WhatsApp na hora; VOLTAR devolve. */
@@ -35,8 +36,19 @@ export async function POST(req: Request) {
   if (!cfg) return new NextResponse('desconhecido', { status: 403 });
   const okAssinatura = cfg.appSecret ? assinaturaMetaValida(cfg.appSecret, corpo, req.headers.get('x-hub-signature-256')) : !!cfg.cbKey && safeEqual(cfg.cbKey, u.searchParams.get('k') ?? '');
   if (!okAssinatura) return new NextResponse('assinatura inválida', { status: 403 });
-  const p = JSON.parse(corpo || '{}') as { entry?: { changes?: { value?: Valor }[] }[] };
-  for (const v of (p.entry ?? []).flatMap((e) => e.changes ?? []).map((c) => c.value ?? {})) {
+  const p = JSON.parse(corpo || '{}') as { entry?: { changes?: { field?: string; value?: Valor & StatusTemplate }[] }[] };
+  const mudancas = (p.entry ?? []).flatMap((e) => e.changes ?? []);
+  // aprovação, recusa, pausa ou troca de categoria dos templates: fica guardado na conexão e aparece em Integrações e no Broadcast
+  const tpls = mudancas.filter((c) => c.field === 'message_template_status_update' || c.field === 'template_category_update').map((c) => c.value ?? {});
+  if (tpls.length) {
+    const [row] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, org), eq(schema.connections.connector, CONECTOR_WA))).limit(1);
+    if (row) {
+      const atual = (row.config?.templateStatus ?? {}) as Record<string, unknown>;
+      for (const t of tpls) if (t.message_template_name) atual[`${t.message_template_name}:${t.message_template_language ?? ''}`] = { nome: t.message_template_name, idioma: t.message_template_language, evento: t.event ?? (t.new_category ? `CATEGORIA ${t.previous_category} → ${t.new_category}` : 'ATUALIZADO'), motivo: t.reason && t.reason !== 'NONE' ? t.reason : null, em: new Date().toISOString() };
+      await db.update(schema.connections).set({ config: { ...row.config, templateStatus: atual } }).where(eq(schema.connections.id, row.id));
+    }
+  }
+  for (const v of mudancas.filter((c) => !c.field || c.field === 'messages').map((c) => c.value ?? {})) {
     for (const st of v.statuses ?? []) {
       const err = st.errors?.[0];
       await db.update(schema.broadcastMessages).set({ status: st.status, updatedAt: new Date(), ...(err ? { errorCode: String(err.code), error: `Meta ${err.code}: ${err.message ?? err.title ?? ''}`.slice(0, 500) } : {}) })

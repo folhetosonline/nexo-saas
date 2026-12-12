@@ -33,7 +33,7 @@ export function limparChave(pem: string): string {
   return p;
 }
 
-type Segredo = { apiSecret?: string; privateKey?: string };
+type Segredo = { apiSecret?: string; privateKey?: string; /** Signature Secret da conta (Settings › API settings), para conferir webhooks assinados. */ signatureSecret?: string };
 export function lerSegredo(blob: string | null | undefined): Segredo {
   if (!blob) return {};
   try { return JSON.parse(decrypt(blob)) as Segredo; } catch { return {}; }
