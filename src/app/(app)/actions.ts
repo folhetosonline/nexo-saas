@@ -272,7 +272,7 @@ export async function saveRota(f: FormData) {
   try { if (atual?.secret) seg = JSON.parse(decrypt(atual.secret)); } catch { seg = {}; }
   for (const [k, v] of f.entries()) if (k.startsWith('seg.') && String(v).trim()) seg[k.slice(4)] = k === 'seg.privateKey' ? String(v).trim() : String(v).replace(/[\s​-‍﻿ ]/g, '');
   const secret = Object.keys(seg).length ? encrypt(JSON.stringify(seg)) : null;
-  const enabled = atual ? atual.enabled : true;
+  const enabled = atual ? atual.enabled : false; // rota nova começa desligada: só sai broadcast depois que o dono ligar a chave
   await db.insert(schema.connections).values({ orgId: s.org, connector, config, secret, enabled, monthlyQuota: 0 })
     .onConflictDoUpdate({ target: [schema.connections.orgId, schema.connections.connector], set: { config, secret, lastError: null } });
   revalidatePath('/integracoes'); revalidatePath('/broadcast');
