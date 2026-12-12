@@ -141,8 +141,9 @@ export async function saveConnection(f: FormData) {
   const s = await requireSession(['admin']);
   const connector = str(f, 'connector');
   const config: Record<string, unknown> = {};
-  for (const [k, v] of f.entries()) if (k.startsWith('cfg.') && String(v).trim()) config[k.slice(4)] = k === 'cfg.feeds' ? String(v).split(/\s+/).filter(Boolean) : String(v).trim();
-  const secret = str(f, 'secret');
+  const SIDS = new Set(['cfg.accountSid', 'cfg.messagingServiceSid']);
+  for (const [k, v] of f.entries()) if (k.startsWith('cfg.') && String(v).trim()) config[k.slice(4)] = k === 'cfg.feeds' ? String(v).split(/\s+/).filter(Boolean) : SIDS.has(k) ? String(v).replace(/[^A-Za-z0-9]/g, '') : String(v).trim();
+  const secret = connector === 'twilio-rcs' ? str(f, 'secret').replace(/[\s\u200B-\u200D\uFEFF\u00A0]/g, '') : str(f, 'secret');
   const [atual] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, connector))).limit(1);
   if (atual?.config?.templates) config.templates = atual.config.templates; // ContentSids já criados na Twilio
   await db.insert(schema.connections).values({ orgId: s.org, connector, config, secret: secret ? encrypt(secret) : null, enabled: f.get('enabled') !== 'off', monthlyQuota: numOrU(f, 'quota') ?? 400 })
@@ -198,11 +199,12 @@ export async function testTwilio(f: FormData) {
   try { await saveConnection(f); }
   catch (e) { await flash(`✕ Não deu para salvar: ${e instanceof Error ? e.message : e}`); revalidatePath('/integracoes'); return; }
   const s = await requireSession(['admin']);
-  const { carregarTwilio, testarConexao } = await import('@/lib/broadcast/twilio');
+  const { carregarTwilio, diagnosticoTwilio, testarConexao } = await import('@/lib/broadcast/twilio');
   let msg: string, ok = false;
   try {
-    const cfg = await carregarTwilio(s.org);
-    if (!cfg) msg = 'Faltam dados: confira Account SID (começa com AC, 34 caracteres), Auth Token e Messaging Service SID (começa com MG). Se o quadro estiver “Pausado”, mude para “Ativo”.';
+    const probs = await diagnosticoTwilio(s.org);
+    const cfg = probs.length ? null : await carregarTwilio(s.org);
+    if (!cfg) msg = `Ainda não dá para conectar. ${(probs.length ? probs : ['Confira Account SID (AC...), Auth Token e Messaging Service SID (MG...).']).join(' ')}`;
     else { msg = `Conexão OK: a Twilio respondeu com o Messaging Service “${await testarConexao(cfg)}”. Números de teste: ${cfg.testNumbers.length ? cfg.testNumbers.join(', ') : 'nenhum válido (use +55 DDD número)'}.`; ok = true; }
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);

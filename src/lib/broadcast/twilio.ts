@@ -25,15 +25,52 @@ export function e164(tel: string | null | undefined): string | null {
 }
 export const mascarar = (n: string) => n.replace(/^(\+\d{4})\d+(\d{4})$/, '$1•••••$2');
 
+/** Tira espaços, quebras de linha e caracteres invisíveis que vêm junto ao copiar do Console da Twilio. */
+export const limparSid = (v: unknown) => String(v ?? '').replace(/[^A-Za-z0-9]/g, '');
+export const limparToken = (v: unknown) => String(v ?? '').replace(/[\s\u200B-\u200D\uFEFF\u00A0]/g, '');
+const SID_AC = /^AC[0-9a-f]{32}$/i, SID_MG = /^MG[0-9a-f]{32}$/i;
+
+/** Explica um SID que não passou: tamanho e prefixo, sem mostrar o valor inteiro. */
+export function porqueSid(v: string, nome: string, pre: 'AC' | 'MG'): string | null {
+  if (!v) return `${nome} está vazio.`;
+  if ((pre === 'AC' ? SID_AC : SID_MG).test(v)) return null;
+  const p = v.slice(0, 2).toUpperCase();
+  const dica: Record<string, string> = {
+    SK: 'isso é o SID de uma API Key, não o Account SID', PN: 'isso é o SID de um número de telefone; o Messaging Service fica em Messaging › Services',
+    MG: 'isso é o Messaging Service SID; ele vai no outro campo', AC: 'isso é o Account SID; ele vai no outro campo',
+    XE: 'isso é o SID do remetente RCS; o que vai aqui é o Messaging Service que contém esse remetente', HX: 'isso é o SID de um Content Template',
+  };
+  const extra = p !== pre && dica[p] ? ` (${dica[p]})` : p !== pre ? ` (precisa começar com ${pre})` : v.length !== 34 ? ` (tem ${v.length} caracteres; precisa ter 34)` : ' (depois do prefixo só podem vir 0-9 e a-f)';
+  return `${nome} inválido: começa com “${v.slice(0, 2)}” e tem ${v.length} caracteres${extra}.`;
+}
+
+/** Diz exatamente o que falta para a Twilio desta organização funcionar. Lista vazia = pronto. */
+export async function diagnosticoTwilio(orgId: string): Promise<string[]> {
+  const [c] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, orgId), eq(schema.connections.connector, CONECTOR))).limit(1);
+  const cfg = (c?.config ?? {}) as Record<string, unknown>;
+  const out: string[] = [];
+  if (!c && !process.env.TWILIO_ACCOUNT_SID) return ['Nada foi salvo ainda: preencha o quadro e clique em “Salvar e testar conexão”.'];
+  if (c && c.enabled === false) out.push('O quadro está “Pausado”: mude para “Ativo”.');
+  const ac = porqueSid(limparSid(cfg.accountSid ?? process.env.TWILIO_ACCOUNT_SID), 'Account SID', 'AC'); if (ac) out.push(ac);
+  const mg = porqueSid(limparSid(cfg.messagingServiceSid ?? process.env.TWILIO_MESSAGING_SERVICE_SID), 'Messaging Service SID', 'MG'); if (mg) out.push(mg);
+  if (c?.secret) {
+    let tk = '';
+    try { tk = limparToken(decrypt(c.secret)); } catch { out.push('O Auth Token salvo não pôde ser lido (a chave de cifra do servidor mudou): cole o token de novo.'); }
+    if (tk && tk.length !== 32) out.push(`O Auth Token salvo tem ${tk.length} caracteres; o da Twilio tem 32. Cole de novo só o Auth Token (não a API Key Secret nem a senha).`);
+  } else if (!process.env.TWILIO_AUTH_TOKEN) out.push('O Auth Token não foi salvo: cole no campo “Auth Token” (no Console, Account Info › Auth Token › mostrar).');
+  return out;
+}
+
 export async function carregarTwilio(orgId: string): Promise<TwilioCfg | null> {
   const [c] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, orgId), eq(schema.connections.connector, CONECTOR))).limit(1);
   const cfg = (c?.config ?? {}) as Record<string, unknown>;
-  const accountSid = String(cfg.accountSid ?? process.env.TWILIO_ACCOUNT_SID ?? '').trim();
-  const messagingServiceSid = String(cfg.messagingServiceSid ?? process.env.TWILIO_MESSAGING_SERVICE_SID ?? '').trim();
+  const accountSid = limparSid(cfg.accountSid ?? process.env.TWILIO_ACCOUNT_SID);
+  const messagingServiceSid = limparSid(cfg.messagingServiceSid ?? process.env.TWILIO_MESSAGING_SERVICE_SID);
   let authToken = process.env.TWILIO_AUTH_TOKEN ?? '';
   if (c?.secret) authToken = decrypt(c.secret);
+  authToken = limparToken(authToken);
   if (c && c.enabled === false) return null;
-  if (!/^AC[0-9a-f]{32}$/i.test(accountSid) || !/^MG[0-9a-f]{32}$/i.test(messagingServiceSid) || !authToken) return null;
+  if (!SID_AC.test(accountSid) || !SID_MG.test(messagingServiceSid) || !authToken) return null;
   const testNumbers = String(cfg.testNumbers ?? '').split(/[\s,;]+/).map(e164).filter((x): x is string => !!x);
   return { accountSid, authToken, messagingServiceSid, fallbackFrom: e164(String(cfg.fallbackFrom ?? '')) ?? undefined, testNumbers, templates: (cfg.templates as Record<string, string>) ?? {} };
 }

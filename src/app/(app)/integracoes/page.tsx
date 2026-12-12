@@ -3,6 +3,7 @@ import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
 import { INBOUND, LISTENING, PUBLIC_DATA, missingEnv } from '@/lib/connectors';
 import { EVENTS } from '@/lib/webhooks/outbound';
+import { diagnosticoTwilio } from '@/lib/broadcast/twilio';
 import { dth, Flash, Head } from '@/components/ui';
 import { addEndpoint, createApiKey, createInbound, removeEndpoint, saveConnection, testEndpoint, testTwilio } from '../actions';
 
@@ -22,6 +23,7 @@ export default async function Integracoes() {
   const deliveries = eps.length ? await db.select().from(schema.webhookDeliveries).where(inArray(schema.webhookDeliveries.endpointId, eps.map((e) => e.id))).orderBy(desc(schema.webhookDeliveries.createdAt)).limit(15) : [];
   const events = await db.select().from(schema.inboundEvents).where(eq(schema.inboundEvents.orgId, s.org)).orderBy(desc(schema.inboundEvents.receivedAt)).limit(10);
   const keys = await db.select().from(schema.apiKeys).where(eq(schema.apiKeys.orgId, s.org));
+  const twProbs = await diagnosticoTwilio(s.org).catch((e) => [`Erro ao ler a configuração: ${e instanceof Error ? e.message : e}`]);
   return (
     <>
       <Head title="Integrações, APIs e webhooks" sub="Fontes públicas atualizam o score todo dia; listening coleta a cada 3 horas; leads entram por webhook; eventos saem assinados para o seu CRM, n8n ou Zapier." />
@@ -51,6 +53,7 @@ export default async function Integracoes() {
           <p className="muted">Disparo de verdade do Broadcast. A Twilio tenta RCS com remetente verificado e, se o celular não tiver RCS, entrega SMS. Só recebem contatos com opt-in de SMS/RCS registrado; quem responde SAIR sai na hora.</p>
           <p className="note">{tw?.secret ? 'Auth Token salvo (cifrado). ' : ''}{tw?.lastRunAt ? `Último disparo ${dth(tw.lastRunAt)}. ` : ''}</p>
           <Flash />
+          <div className={twProbs.length ? 'rD note' : 'note'} role="status"><b>Situação agora:</b> {twProbs.length ? <ul style={{ margin: '4px 0 0 18px' }}>{twProbs.map((p) => <li key={p}>{p}</li>)}</ul> : 'dados completos (Account SID, Auth Token e Messaging Service salvos). Clique em “Salvar e testar conexão” para confirmar com a Twilio.'}</div>
           {tw?.lastError && <p className="rD note">Último teste: {tw.lastError.slice(0, 300)}</p>}
           <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="tw-ac">Account SID</label><input id="tw-ac" name="cfg.accountSid" defaultValue={cfg.accountSid ?? ''} placeholder="AC..." autoComplete="off" /></div>
             <div className="f" style={{ flex: 1 }}><label htmlFor="tw-tk">Auth Token</label><input id="tw-tk" name="secret" type="password" autoComplete="off" placeholder={tw?.secret ? '•••••• (deixe vazio para manter)' : ''} /></div></div>
