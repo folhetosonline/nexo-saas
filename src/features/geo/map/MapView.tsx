@@ -56,6 +56,39 @@ function machinesGeo(sim: SimResult, t: number) {
   return fc(MACHINES.map((m, i) => { const f = sim.frames[m.id][k]; return { type: 'Feature' as const, id: i, properties: { id: m.id, kind: m.kind, status: f.status, label: m.id }, geometry: { type: 'Point' as const, coordinates: f.pos } }; }));
 }
 
+/** Planeta inteiro nos zooms baixos: Blue Marble da NASA (GIBS, domínio público), até o zoom 8. */
+const WORLD = { type: 'raster' as const, tiles: ['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg'], tileSize: 256, maxzoom: 8, attribution: 'Planeta: NASA Blue Marble (GIBS)' };
+/** Imóveis rurais reais do CAR, coloridos pelo porte em módulos fiscais. */
+export const CAR_ZOOM = 11.5;
+const CAR_COR = ['match', ['get', 'porte'], 'pequeno', '#9BE15D', 'medio', '#F5B544', '#F2665A'] as unknown as string;
+const fcEmpty = { type: 'FeatureCollection' as const, features: [] };
+let carCtl: AbortController | null = null;
+let carKey = '';
+async function carregarCar(m: MLMap) {
+  const src = m.getSource('car') as GeoJSONSource | undefined; if (!src) return;
+  if (m.getZoom() < CAR_ZOOM || !getState().live.server) { if (carKey || getState().car) { carKey = ''; carCtl?.abort(); src.setData(fcEmpty); set({ car: null }); } return; }
+  const b = m.getBounds();
+  // grade de ~0,05° para reaproveitar o cache entre pequenos movimentos
+  const g = (x: number, f: (n: number) => number) => f(x / 0.05) * 0.05;
+  const bbox = [g(b.getWest(), Math.floor), g(b.getSouth(), Math.floor), g(b.getEast(), Math.ceil), g(b.getNorth(), Math.ceil)].map((x) => x.toFixed(3));
+  const key = bbox.join(','); if (key === carKey) return;
+  if (Number(bbox[2]) - Number(bbox[0]) > 0.6 || Number(bbox[3]) - Number(bbox[1]) > 0.6) return;
+  carKey = key; carCtl?.abort(); carCtl = new AbortController();
+  set({ car: { carregando: true } });
+  try {
+    const r = await fetch(`/api/dados-reais/imoveis?bbox=${key}`, { signal: carCtl.signal });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error ?? `erro ${r.status}`);
+    src.setData(j);
+    const n = { pequeno: 0, medio: 0, grande: 0 } as Record<string, number>;
+    for (const f of j.features) n[f.properties.porte]++;
+    set({ car: { carregando: false, total: j.total, mostrados: j.features.length, pequeno: n.pequeno, medio: n.medio, grande: n.grande } });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return;
+    carKey = ''; set({ car: { carregando: false, erro: e instanceof Error ? e.message : String(e) } });
+  }
+}
+
 const idxTiles = (v: View, date: string, live = getState().live.sat) => [live ? `/api/sat/tile/${v.index}/${date}/{z}/{x}/{y}` : `nexo-idx://{z}/{x}/{y}?i=${v.index}&d=${date}`];
 /** Fundo: satélite do Google quando ligado, senão URL própria ou a base simulada. */
 function baseSource(google: string | null) {
@@ -79,7 +112,9 @@ function style(v: View, s: State): StyleSpecification {
   const raster = (tiles: string[], max = 16) => ({ type: 'raster' as const, tiles, tileSize: 256, maxzoom: max, minzoom: 9 });
   return {
     version: 8,
+    projection: { type: 'globe' },
     sources: {
+      world: WORLD,
       base: baseSource(s.live.google),
       idx: raster(idxTiles(v, date)),
       yield: raster(yieldTiles(v)),
@@ -90,9 +125,11 @@ function style(v: View, s: State): StyleSpecification {
       routes: { type: 'geojson', data: routesGeo },
       pois: { type: 'geojson', data: poisGeo },
       machines: { type: 'geojson', data: machinesGeo(getSim(), s.time) },
+      car: { type: 'geojson', data: fc([]) as GeoJSON.FeatureCollection, attribution: 'Imóveis rurais: SICAR/CAR (SFB)' },
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#1F2B1F' } },
+      { id: 'world', type: 'raster', source: 'world', maxzoom: 10, paint: { 'raster-opacity': 1, 'raster-fade-duration': 200 } },
       { id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': 1, 'raster-saturation': -0.25, 'raster-brightness-max': 0.85 } },
       { id: 'hillshade', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.25, 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#000000' } },
       { id: 'idx', type: 'raster', source: 'idx', paint: { 'raster-opacity': 0.95, 'raster-fade-duration': 120 } },
@@ -101,6 +138,8 @@ function style(v: View, s: State): StyleSpecification {
       { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.85 } },
       { id: 'fields-fill', type: 'fill', source: 'fields', paint: { 'fill-color': '#9BE15D', 'fill-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 0.08, ['boolean', ['feature-state', 'hover'], false], 0.05, 0] } },
       { id: 'fields-line', type: 'line', source: 'fields', paint: { 'line-color': ['case', ['boolean', ['feature-state', 'selected'], false], '#9BE15D', '#ECEDEF'], 'line-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.55], 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 2.5, 1.1] } },
+      { id: 'car-fill', type: 'fill', source: 'car', minzoom: CAR_ZOOM, paint: { 'fill-color': CAR_COR, 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.32, 0.14] } },
+      { id: 'car-line', type: 'line', source: 'car', minzoom: CAR_ZOOM, paint: { 'line-color': CAR_COR, 'line-width': 1.2, 'line-opacity': 0.9 } },
       { id: 'routes-casing', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0B0C0E', 'line-width': 7, 'line-opacity': 0.7 } },
       { id: 'routes', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], 'expedição', '#5AB8F2', '#F5B544'], 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 5, 3], 'line-dasharray': [2, 1.2] } },
       { id: 'pois', type: 'circle', source: 'pois', paint: { 'circle-radius': 9, 'circle-color': '#141518', 'circle-stroke-color': ['match', ['get', 'kind'], 'armazem', '#F5B544', '#5AB8F2'], 'circle-stroke-width': 3 } },
@@ -156,7 +195,7 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
     const m = new maplibregl.Map({
       container: el.current!, style: style(v0, s0), attributionControl: BASE_URL ? { compact: true } : false,
       center: other?.getCenter() ?? [-55.768, -12.527], zoom: other?.getZoom() ?? 13.4, pitch: other?.getPitch() ?? 0, bearing: other?.getBearing() ?? 0,
-      minZoom: 3.5, maxZoom: 18.5, maxBounds: [[-76, -35], [-32, 7]], fadeDuration: 0, maxPitch: 75,
+      minZoom: 0, maxZoom: 18.5, fadeDuration: 0, maxPitch: 75, renderWorldCopies: false,
     });
     maps.set(side, m);
     let prev: { v: View; s: State } | undefined;
@@ -191,8 +230,36 @@ export function MapView({ side }: { side: 'left' | 'right' }) {
       subscribe(marcarProd); marcarProd();
     });
 
-    // clique: máquina > rota > armazém > talhão
+    // imóveis reais do CAR: carregam ao parar o mapa (só no principal, para não consultar duas vezes)
+    if (side === 'left') { m.on('moveend', () => void carregarCar(m)); m.once('idle', () => void carregarCar(m)); }
+    const carPop = new maplibregl.Popup({ closeButton: false, closeOnClick: true, className: 'geo-car-pop', maxWidth: '260px' });
+    let carHover: number | null = null;
+    m.on('mousemove', 'car-fill', (e) => {
+      const id = e.features?.[0]?.id as number | undefined;
+      if (carHover !== null) m.setFeatureState({ source: 'car', id: carHover }, { hover: false });
+      if (id != null) { m.setFeatureState({ source: 'car', id }, { hover: true }); carHover = id; }
+    });
+    m.on('mouseleave', 'car-fill', () => { if (carHover !== null) m.setFeatureState({ source: 'car', id: carHover }, { hover: false }); carHover = null; });
+
+    // clique: máquina > rota > armazém > talhão > imóvel do CAR
     m.on('click', (e) => {
+      const car = m.queryRenderedFeatures(e.point, { layers: ['car-fill'] })[0];
+      const outro = m.queryRenderedFeatures(e.point, { layers: ['machines', 'routes', 'pois', 'fields-fill'].filter((l) => m.getLayoutProperty(l, 'visibility') !== 'none') })[0];
+      if (car && !outro) {
+        const p = car.properties as { cod: string; area: number; mf: number; porte: string; municipio: string; status: string };
+        const porte = p.porte === 'pequeno' ? 'Pequeno porte' : p.porte === 'medio' ? 'Médio porte' : 'Grande porte';
+        const st = p.status === 'AT' ? 'ativo' : p.status === 'PE' ? 'pendente' : p.status === 'SU' ? 'suspenso' : p.status;
+        const div = document.createElement('div');
+        div.innerHTML = `<b></b><div class="geo-car-l"></div><div class="geo-car-l"></div><div class="geo-car-c"></div><div class="geo-car-f">Fonte: SICAR/CAR, dado público</div>`;
+        const [b, l1, l2, c] = div.children as unknown as HTMLElement[];
+        b.textContent = porte;
+        l1.textContent = `${Math.round(p.area).toLocaleString('pt-BR')} ha · ${p.mf.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} módulos fiscais`;
+        l2.textContent = `${p.municipio} · CAR ${st}`;
+        c.textContent = p.cod;
+        carPop.setLngLat(e.lngLat).setDOMContent(div).addTo(m);
+        return;
+      }
+
       const hit = (layers: string[]) => m.queryRenderedFeatures(e.point, { layers: layers.filter((l) => m.getLayoutProperty(l, 'visibility') !== 'none') })[0];
       const f = hit(['machines']) ?? hit(['routes']) ?? hit(['pois']) ?? hit(['fields-fill']);
       if (!f) { set({ selection: null }); return; }

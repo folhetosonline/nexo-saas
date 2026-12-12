@@ -31,6 +31,22 @@ export const Legend = memo(function Legend({ side }: { side: 'left' | 'right' })
         <ul className="grid grid-cols-2 gap-x-2 gap-y-1">{STATUS.map(([c, l]) => <li key={l} className="flex items-center gap-1.5 text-2xs text-fg-2"><span className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</li>)}</ul>
       )}
       {v.layer === 'uso' && <div className="mt-1.5 text-2xs text-fg-3">Pecuária = área de pastagem detectada; não conta animais.</div>}
+      {side === 'left' && <CarLegenda />}
     </div>
   );
 });
+
+const PORTE_COR = [['#9BE15D', 'Pequeno', 'até 4 MF', 'pequeno'], ['#F5B544', 'Médio', '4 a 15 MF', 'medio'], ['#F2665A', 'Grande', 'acima de 15 MF', 'grande']] as const;
+/** Imóveis rurais reais do CAR na tela, por porte em módulos fiscais. */
+function CarLegenda() {
+  const car = useStore((s) => s.car);
+  const server = useStore((s) => s.live.server);
+  if (!server) return null;
+  return (
+    <div className="mt-2 border-t border-white/10 pt-2">
+      <div className="mb-1 flex items-baseline justify-between text-xs"><span className="font-medium text-fg">Imóveis rurais (CAR real)</span><span className="text-2xs text-fg-3">SICAR</span></div>
+      <ul className="grid gap-0.5">{PORTE_COR.map(([c, l, f, k]) => <li key={k} className="flex items-center gap-1.5 text-2xs text-fg-2"><span className="h-2 w-2 rounded-sm" style={{ background: c }} /><span className="flex-1">{l} <span className="text-fg-3">({f})</span></span>{car && !car.carregando && !car.erro && <span className="num">{(car[k] ?? 0).toLocaleString('pt-BR')}</span>}</li>)}</ul>
+      <div className="mt-1 text-2xs text-fg-3">{!car ? 'Aproxime o mapa de uma região rural para ver os imóveis.' : car.carregando ? 'Consultando o SICAR…' : car.erro ? `SICAR fora do ar: ${car.erro}` : `${(car.mostrados ?? 0).toLocaleString('pt-BR')} imóveis na tela${car.total && car.total > (car.mostrados ?? 0) ? ` (de ${car.total.toLocaleString('pt-BR')} na área)` : ''}. Clique para ver o porte.`}</div>
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import { overview } from '@/lib/services';
 import { db, schema } from '@/db';
 import { and, asc, eq, lte, notInArray } from 'drizzle-orm';
 import { Bar, brl, dt, Head, STAGES } from '@/components/ui';
+import { BaseProdutores } from './base-produtores';
 
 export default async function Visao({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const s = await requireSession();
@@ -36,6 +37,7 @@ export default async function Visao({ searchParams }: { searchParams: Promise<{ 
         <div className="card kpi hi"><span>Oportunidades abertas</span><b>{openN}</b><small>{brl(f.proposta?.v ?? 0)} em proposta</small></div>
         <div className="card kpi"><span>Fontes conectadas</span><b>{connected}</b><small><Link href="/integracoes">Configurar coleta</Link></small></div>
       </div>
+      <BaseProdutores />
       <div className="grid g2" style={{ marginBottom: 14 }}>
         <div className="card">
           <h2>Radar de mercado: comentários por dia</h2>

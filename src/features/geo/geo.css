@@ -94,3 +94,11 @@
 .geo-prod-r { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 9999px; color: #0B0C0E; font-weight: 700; font-size: 10px; }
 .geo-prod-n { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .geo-prod-v { color: #9BE15D; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; }
+
+/* Popup de imóvel do CAR */
+.geo-car-pop .maplibregl-popup-content { background: #141518; color: #ECEDEF; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 10px 12px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.geo-car-pop .maplibregl-popup-tip { display: none; }
+.geo-car-pop b { display: block; font-size: 13px; margin-bottom: 3px; }
+.geo-car-l { color: #C9CBD0; }
+.geo-car-c { margin-top: 4px; font-size: 10px; color: #8A8F98; word-break: break-all; }
+.geo-car-f { margin-top: 4px; font-size: 10px; color: #8A8F98; }

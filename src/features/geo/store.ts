@@ -18,7 +18,10 @@ export type State = {
   /** Fontes reais ligadas: Sentinel-2 ao vivo (tiles e séries pelo servidor) e satélite do Google como fundo. */
   live: { sat: boolean; google: string | null; server: boolean; satMotivo?: string; atualizado?: string };
   filtros: Filtros;
+  /** Imóveis reais do CAR na área visível (aparecem ao aproximar o mapa). */
+  car: CarInfo;
 };
+export type CarInfo = { carregando: boolean; total?: number; mostrados?: number; pequeno?: number; medio?: number; grande?: number; erro?: string } | null;
 
 
 let state: State = {
@@ -31,6 +34,7 @@ let state: State = {
   cursor: null, tour: null, tourAuto: true, source: null,
   live: { sat: false, google: null, server: false },
   filtros: { tipo: '', culturas: [], uf: '', areaMin: 0 },
+  car: null,
 };
 const subs = new Set<() => void>();
 
