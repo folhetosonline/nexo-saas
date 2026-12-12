@@ -64,14 +64,15 @@ export async function diagnosticoVonage(orgId: string) {
 }
 
 /** Configuração pronta para enviar, ou null se a rota estiver desligada ou incompleta. */
-export async function carregarVonage(orgId: string): Promise<VonageCfg | null> {
+export async function carregarVonage(orgId: string, { paraTeste = false } = {}): Promise<VonageCfg | null> {
   const c = await linha(orgId);
   if (!c) return null;
   const cfg = (c.config ?? {}) as Record<string, unknown>, seg = lerSegredo(c.secret);
-  if (problemasVonage(cfg, seg, c.enabled).length) return null;
+  // no teste de conexão valem a rota desligada e o agente RCS ainda não aprovado; para enviar, não
+  if (problemasVonage(cfg, seg, paraTeste || c.enabled).filter((p) => !(paraTeste && /agente RCS/.test(p))).length) return null;
   return {
     applicationId: String(cfg.applicationId), apiKey: String(cfg.apiKey).trim(), apiSecret: seg.apiSecret!, privateKey: seg.privateKey!,
-    agentId: String(cfg.agentId).trim(), smsFrom: String(cfg.smsFrom ?? '').replace(/^\+/, '').trim() || undefined,
+    agentId: String(cfg.agentId ?? '').trim(), smsFrom: String(cfg.smsFrom ?? '').replace(/^\+/, '').trim() || undefined,
     testNumbers: String(cfg.testNumbers ?? '').split(/[\s,;]+/).map(e164).filter((x): x is string => !!x),
     cbKey: typeof cfg.cbKey === 'string' ? cfg.cbKey : undefined, tarifa: lerValor(cfg.tarifa), regiao: String(cfg.regiao ?? 'api'),
   };

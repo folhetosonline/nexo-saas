@@ -285,11 +285,12 @@ export async function testVonage(f: FormData) {
   const { carregarVonage, diagnosticoVonage, testarVonage } = await import('@/lib/broadcast/vonage');
   let msg: string, ok = false;
   try {
-    const probs = (await diagnosticoVonage(s.org)).filter((p) => !/desligada/.test(p));
-    const cfg = probs.length ? null : await carregarVonage(s.org);
-    if (probs.length) msg = `Ainda não dá para conectar. ${probs.join(' ')}`;
-    else if (!cfg) msg = 'Os dados estão completos, mas a rota está desligada. Ligue a chave da Vonage em “Rotas de envio” e teste de novo.';
-    else { const r = await testarVonage(cfg); ok = true; msg = `Conexão OK com a Vonage: saldo de ${r.saldo.toFixed(2)} (na moeda da conta), Application “${r.app}”${r.temMessages ? '' : ' (atenção: ative a capacidade Messages nela)'}. Chave privada conferida.`; }
+    const todos = (await diagnosticoVonage(s.org)).filter((p) => !/desligada/.test(p));
+    const semAgente = todos.some((p) => /agente RCS/.test(p)), probs = todos.filter((p) => !/agente RCS/.test(p));
+    // o teste confere conta, Application e chave mesmo antes de a Vonage aprovar o agente RCS
+    const cfg = probs.length ? null : await carregarVonage(s.org, { paraTeste: true });
+    if (probs.length || !cfg) msg = `Ainda não dá para conectar. ${probs.join(' ')}`;
+    else { const r = await testarVonage(cfg); ok = !semAgente; msg = `Conexão OK com a Vonage: saldo de ${r.saldo.toFixed(2)} (na moeda da conta), Application “${r.app}”${r.temMessages ? '' : ' (atenção: ative a capacidade Messages nela)'}. Chave privada conferida.${semAgente ? ' Falta só o Agent ID do RCS, que a Vonage passa depois de aprovar o remetente.' : ''}`; }
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     msg = /401|unauthor|invalid credentials/i.test(m) ? 'A Vonage não aceitou a API Key com esse API Secret. Copie os dois de novo em API Settings.' : /404/.test(m) ? 'A Vonage não achou essa Application nesta conta. Confira o Application ID.' : /pkcs8|key|asn1|decode/i.test(m) ? 'A chave privada não pôde ser lida. Cole o conteúdo inteiro do arquivo private.key, com as linhas BEGIN e END.' : `A Vonage recusou: ${m}`;
