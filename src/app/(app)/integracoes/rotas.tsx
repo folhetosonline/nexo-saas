@@ -5,6 +5,7 @@ import { lerSegredo } from '@/lib/broadcast/vonage';
 import { lerSegredoWa } from '@/lib/broadcast/whatsapp';
 import { chaveGlobal, chaveRetorno } from '@/lib/broadcast/retorno';
 import { Copiar } from './copiar';
+import { Pendente } from './pendente';
 import { alternarRotaAction, saveRota, testVonage, testWhatsapp } from '../actions';
 
 type Conn = { connector: string; enabled: boolean; config: Record<string, unknown>; secret: string | null; lastError: string | null; lastRunAt: Date | null } | undefined;
@@ -32,7 +33,7 @@ export function RotasDeEnvio({ rotas }: { rotas: EstadoRota[] }) {
           <td><b>{r.canal === 'rcs' ? 'RCS' : 'WhatsApp'} · {r.nome}</b><br /><span className="note">{ROTAS[r.id].resumo}</span></td>
           <td className={r.ligada ? (r.configurada ? 'ok' : 'rC') : 'muted'}>{r.ligada ? (r.aviso ? `Ligada, ${r.aviso}` : r.configurada ? 'Ligada e pronta' : 'Ligada, falta configurar') : 'Desligada'}{r.problema && r.ligada ? <><br /><span className="note">{r.problema}</span></> : null}</td>
           <td className="n"><form action={alternarRotaAction}><input type="hidden" name="rota" value={r.id} /><input type="hidden" name="ligar" value={r.ligada ? '0' : '1'} />
-            <button className={`sm ${r.ligada ? '' : 'pri'}`} role="switch" aria-checked={r.ligada} aria-label={`${r.ligada ? 'Desligar' : 'Ligar'} ${r.nome}`}>{r.ligada ? 'Desligar' : 'Ligar'}</button></form>
+            <button className={`sm ${r.ligada ? '' : 'pri'}`} role="switch" aria-checked={r.ligada} aria-label={`${r.ligada ? 'Desligar' : 'Ligar'} ${r.nome}`}>{r.ligada ? 'Desligar' : 'Ligar'}</button><Pendente compacto /></form>
             <a className="note" href={`#${ROTAS[r.id].ancora}`}>configurar</a></td>
         </tr>))}</tbody></table>
       <p className="note">Tarifas de referência ({TARIFA_DATA}, sem impostos): WhatsApp marketing {brl(TARIFA_WA.MARKETING)} e utilidade {brl(TARIFA_WA.UTILITY)} por mensagem entregue (Meta, Brasil); Twilio RCS rica US$ {TARIFA_TWILIO_USD.rcsRica} (≈ {brl(TARIFA_TWILIO_USD.rcsRica * COTACAO_REF)}) e SMS US$ {TARIFA_TWILIO_USD.sms}; Vonage RCS sem preço público no Brasil: digite o do seu contrato no quadro da Vonage.</p>
@@ -64,6 +65,7 @@ export function QuadroVonage({ c, base, org, probs, curta }: { c: Conn; base: st
       <div className="f"><label htmlFor="vg-test">Números de teste (até 5; na Vonage, os celulares de teste precisam estar liberados no agente)</label><input id="vg-test" name="cfg.testNumbers" defaultValue={cfg.testNumbers ?? ''} placeholder="+55 65 99999-0000" /></div>
       <div className="f"><label htmlFor="vg-sig">Signature Secret (recomendado: confere a assinatura dos webhooks)</label><input id="vg-sig" name="seg.signatureSecret" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.signatureSecret ? '•••••• salvo (deixe vazio para manter)' : 'Settings › API settings › Signature secret'} /></div>
       <div className="row"><button className="sm">Salvar</button><button className="sm pri" formAction={testVonage}>Salvar e testar conexão</button><span className="note">{c?.enabled === false ? 'Rota desligada: ligue em “Rotas de envio”.' : ''}</span></div>
+      <Pendente />
       <Resultado c={c} />
       <p className="note"><a href="https://developer.vonage.com/en/messages/concepts/rcs-coverage" target="_blank" rel="noreferrer">Cobertura de RCS da Vonage</a> · <a href="https://www.vonage.com.br/communications-apis/messages/pricing/" target="_blank" rel="noreferrer">Preços</a></p>
     </form>
@@ -92,6 +94,7 @@ export function QuadroWhatsapp({ c, base, org, probs }: { c: Conn; base: string;
         <Copiar rotulo="URL de callback" valor={url} />
         <Copiar rotulo="Token de verificação" valor={vt} /></div>
       <div className="row"><button className="sm">Salvar</button><button className="sm pri" formAction={testWhatsapp}>Salvar e testar conexão</button><span className="note">{c?.enabled === false ? 'Rota desligada: ligue em “Rotas de envio”.' : ''}</span></div>
+      <Pendente />
       <Resultado c={c} />
       <p className="note"><a href="https://developers.facebook.com/docs/whatsapp/pricing" target="_blank" rel="noreferrer">Preços oficiais da Meta</a> · Crie e escolha templates no próprio Broadcast, no passo de WhatsApp.</p>
     </form>

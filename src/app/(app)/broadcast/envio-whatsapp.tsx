@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Retorno, lerJson } from './retorno';
 import { VARIAVEIS, preencher, type Contato, type Passo } from '@/lib/broadcast/canais';
 import { RCS_REAL } from '@/lib/broadcast/envio';
 import { TARIFA_DATA, brl, rotasDisponiveis, tarifaPorDisparo } from '@/lib/broadcast/rotas';
@@ -42,7 +43,8 @@ export function EnvioWhatsapp({ passo, alvo, vendedor, podeEnviar }: { passo: Pa
   const amostra = alvo.find((c) => c.telefone && c.whatsappOptIn) ?? alvo[0];
   const previa = tpl ? tpl.components.filter((c) => c.type !== 'BUTTONS').map((c) => (c.text ?? (c.format && c.format !== 'TEXT' ? `[${c.format.toLowerCase()}]` : '')).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, n) => { const v = valores[`${c.type.toLowerCase()}:${n}`]; return v ? (amostra ? preencher(v, amostra, vendedor) : v) : `{{${n}}}`; })).filter(Boolean).join('\n\n') : '';
   const faltam = tpl ? tpl.lacunas.filter((l) => !String(valores[l.chave] ?? '').trim()) : [];
-  const travado = !podeEnviar || !st?.configurado || !tpl || faltam.length > 0 || ocupado;
+  const motivo = (modo: 'teste' | 'contatos') => !podeEnviar ? 'Seu perfil só visualiza. Disparo real é para administradores e SDRs.' : !st?.configurado ? 'A rota de WhatsApp está desligada ou sem credenciais. Veja Integrações › WhatsApp.' : !tpl ? 'Escolha um template aprovado na lista acima.' : faltam.length ? `Preencha: ${faltam.map((l) => l.nome).join(', ')}.` : modo === 'teste' && !numTeste.trim() && !st.testes.length ? 'Digite o celular para o teste (com DDD).' : null;
+  const clicar = (modo: 'teste' | 'contatos', depois: () => void) => { const m = motivo(modo); if (m) setMsg({ ok: false, t: m }); else depois(); };
 
   const enviar = async (modo: 'teste' | 'contatos') => {
     if (!tpl) return;
@@ -52,7 +54,7 @@ export function EnvioWhatsapp({ passo, alvo, vendedor, podeEnviar }: { passo: Pa
     try {
       for (const ids of lotes) {
         const r = await fetch('/api/broadcast/whatsapp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ template: tpl.name, idioma: tpl.language, valores, modo, vendedor, numeroTeste: modo === 'teste' && numTeste.trim() ? numTeste.trim() : undefined, confirmar: modo === 'contatos', contatoIds: ids }) });
-        const j = await r.json();
+        const j = await lerJson(r);
         if (!r.ok) { falhas.push(j.error ?? `Erro ${r.status}`); break; }
         enviados += j.enviados; custo += j.custo ?? 0;
         (j.resultado as { status: string; erro?: string; para: string }[]).filter((x) => x.status === 'erro').forEach((f) => falhas.push(`${f.para} (${f.erro})`));
@@ -96,17 +98,17 @@ export function EnvioWhatsapp({ passo, alvo, vendedor, podeEnviar }: { passo: Pa
         {faltam.length > 0 && <p className="rD note">Preencha: {faltam.map((l) => l.nome).join(', ')}.</p>}
         <div className="f" style={{ marginTop: 6 }}><label htmlFor="wa-numteste">Celular para o teste</label>
           <div className="row"><input id="wa-numteste" type="tel" inputMode="tel" value={numTeste} onChange={(e) => setNumTeste(e.target.value)} placeholder={st.testes.length ? `vazio = ${st.testes.join(', ')}` : '(65) 99999-0000'} style={{ flex: 1, minWidth: 160 }} />
-            <button className="sm" disabled={travado || (!numTeste.trim() && !st.testes.length)} onClick={() => enviar('teste')}>Enviar teste</button></div></div>
+            <button className="sm" disabled={ocupado} onClick={() => clicar('teste', () => enviar('teste'))}>{ocupado ? 'Enviando…' : 'Enviar teste'}</button></div></div>
         {destino.length > 0 && (!confirmando
-          ? <button className="sm pri" disabled={travado} onClick={() => setConfirmando(true)}>Disparar para {destino.length} contato(s){tarifa != null ? ` · ${brl(tarifa * destino.length)}` : ''}</button>
+          ? <button className="sm pri" disabled={ocupado} onClick={() => clicar('contatos', () => setConfirmando(true))}>Disparar para {destino.length} contato(s){tarifa != null ? ` · ${brl(tarifa * destino.length)}` : ''}</button>
           : <div className="bc-confirma" role="alertdialog" aria-label="Confirmar disparo">
               <p style={{ margin: '0 0 6px' }}>Enviar agora o template “{tpl?.name}” para {destino.length} WhatsApp(s) de verdade{tarifa != null ? `, custo estimado de ${brl(tarifa * destino.length)}` : ''}? Não dá para desfazer.</p>
               <p className="note" style={{ margin: '0 0 6px' }}>{destino.slice(0, 8).map((d) => `${d.nome} (${d.para})`).join(' · ')}{destino.length > 8 ? ` e mais ${destino.length - 8}` : ''}{destino.length > RCS_REAL.lote ? ` · sai em lotes de ${RCS_REAL.lote}` : ''}</p>
-              <div className="row"><button className="sm pri" disabled={travado} onClick={() => enviar('contatos')}>{ocupado ? 'Enviando…' : 'Sim, disparar'}</button><button className="sm" onClick={() => setConfirmando(false)} disabled={ocupado}>Cancelar</button></div>
+              <div className="row"><button className="sm pri" disabled={ocupado} onClick={() => clicar('contatos', () => enviar('contatos'))}>{ocupado ? 'Enviando…' : 'Sim, disparar'}</button><button className="sm" onClick={() => setConfirmando(false)} disabled={ocupado}>Cancelar</button></div>
             </div>)}
         {destino.length === 0 && <p className="note">Ninguém deste público tem opt-in de WhatsApp. Registre o opt-in na ficha de cada contato.</p>}
       </>)}
-      {msg && <p className={msg.ok ? 'ok note' : 'rD note'} role="status">{msg.t}</p>}
+      <Retorno ocupado={ocupado} msg={msg} />
       {st && st.ultimos.length > 0 && (<>
         <div className="row" style={{ justifyContent: 'space-between', marginTop: 10 }}><b style={{ fontSize: 13 }}>Últimos envios</b><button className="sm" onClick={carregar}>Atualizar</button></div>
         <table style={{ marginTop: 4 }}><tbody>{st.ultimos.map((m) => { const [rot, cls] = ST[m.status] ?? [m.status, 'neutro']; return (
@@ -127,7 +129,7 @@ function CriarTemplate({ passo, onCriado }: { passo: Passo; onCriado: () => void
     setOcupado(true); setMsg(null);
     try {
       const r = await fetch('/api/broadcast/whatsapp/templates', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome, categoria, cabecalho, corpo, botoes: botoes.split('\n').map((b) => b.trim()).filter(Boolean).slice(0, 3), exemplos }) });
-      const j = await r.json();
+      const j = await lerJson(r);
       if (!r.ok) setMsg({ ok: false, t: j.error ?? `Erro ${r.status}` }); else { setMsg({ ok: true, t: `Template “${j.nome}” enviado para a Meta (${j.status === 'APPROVED' ? 'já aprovado' : 'em análise'}). Ele aparece na lista quando for aprovado.` }); setTimeout(onCriado, 1500); }
     } catch (e) { setMsg({ ok: false, t: e instanceof Error ? e.message : String(e) }); }
     setOcupado(false);
@@ -140,8 +142,8 @@ function CriarTemplate({ passo, onCriado }: { passo: Passo; onCriado: () => void
       <div className="f"><label htmlFor="ct-corpo">Texto ({corpo.length} de 1.024; use {'{{primeiro_nome}}'}, {'{{municipio}}'}…)</label><textarea id="ct-corpo" rows={4} value={corpo} onChange={(e) => setCorpo(e.target.value)} /></div>
       <div className="f"><label htmlFor="ct-bt">Botões de resposta (até 3, um por linha, até 25 caracteres)</label><textarea id="ct-bt" rows={2} value={botoes} onChange={(e) => setBotoes(e.target.value)} /></div>
       <p className="note" style={{ margin: '0 0 6px' }}>O rodapé “Responda PARE para não receber.” vai junto. Ofertas de consórcio entram como Marketing; a Meta pode reclassificar.</p>
-      <button className="sm pri" disabled={ocupado || !nome || !corpo.trim()} onClick={criar}>{ocupado ? 'Enviando…' : 'Enviar para aprovação da Meta'}</button>
-      {msg && <p className={msg.ok ? 'ok note' : 'rD note'} role="status">{msg.t}</p>}
+      <button className="sm pri" disabled={ocupado} onClick={() => (!nome.trim() || !corpo.trim() ? setMsg({ ok: false, t: 'Preencha o nome e o texto do template.' }) : criar())}>{ocupado ? 'Enviando…' : 'Enviar para aprovação da Meta'}</button>
+      <Retorno ocupado={ocupado} msg={msg} />
     </div>
   );
 }

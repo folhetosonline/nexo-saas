@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Retorno, lerJson } from './retorno';
 import type { Contato, Passo } from '@/lib/broadcast/canais';
 import { RCS_REAL, errosEnvioReal } from '@/lib/broadcast/envio';
 import { brl } from '@/lib/broadcast/rotas';
@@ -29,13 +30,14 @@ export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado, api = 
   const idsAlvo = useMemo(() => new Set(alvo.map((c) => c.id)), [alvo]);
   const destino = (st?.elegiveis ?? []).filter((x) => idsAlvo.has(x.id)).slice(0, RCS_REAL.lote);
   const errosReal = errosEnvioReal(passo);
-  const travado = !podeEnviar || !st?.configurado || bloqueado || errosReal.length > 0 || ocupado;
+  const motivo = (modo: 'teste' | 'contatos') => !podeEnviar ? 'Seu perfil só visualiza. Disparo real é para administradores e SDRs.' : !st?.configurado ? `${nome} ainda não conectada ou desligada. Veja Integrações.` : bloqueado ? 'Corrija os avisos do passo acima antes de enviar.' : errosReal.length ? errosReal[0] : modo === 'teste' && !numTeste.trim() && !st.testes.length ? 'Digite o celular para o teste (com DDD).' : null;
+  const clicar = (modo: 'teste' | 'contatos', depois: () => void) => { const m = motivo(modo); if (m) setMsg({ ok: false, t: m }); else depois(); };
 
   const enviar = async (modo: 'teste' | 'contatos') => {
     setOcupado(true); setMsg(null);
     try {
       const r = await fetch(api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passo, modo, vendedor, numeroTeste: modo === 'teste' && numTeste.trim() ? numTeste.trim() : undefined, confirmar: modo === 'contatos', contatoIds: destino.map((x) => x.id) }) });
-      const j = await r.json();
+      const j = await lerJson(r);
       if (!r.ok) setMsg({ ok: false, t: j.error ?? `Erro ${r.status}` });
       else { const falhas = (j.resultado as { status: string; erro?: string; para: string }[]).filter((x) => x.status === 'erro');
         setMsg({ ok: !falhas.length, t: `${j.enviados} mensagem(ns) aceita(s) pela ${nome}.${falhas.length ? ` ${falhas.length} com erro: ${falhas.map((f) => `${f.para} (${f.erro})`).join('; ')}` : ' Acompanhe abaixo se chegou por RCS ou SMS.'}` }); }
@@ -55,23 +57,23 @@ export function EnvioReal({ passo, alvo, vendedor, podeEnviar, bloqueado, api = 
         {errosReal.map((e) => <p key={e} className="rD note">✕ {e}</p>)}
         <div className="f" style={{ marginTop: 6 }}><label htmlFor="bc-numteste">Celular para o teste</label>
           <div className="row"><input id="bc-numteste" type="tel" inputMode="tel" value={numTeste} onChange={(e) => setNumTeste(e.target.value)} placeholder={st.testes.length ? `vazio = ${st.testes.join(', ')}` : '(65) 99999-0000'} style={{ flex: 1, minWidth: 160 }} />
-            <button className="sm" disabled={travado || (!numTeste.trim() && !st.testes.length)} onClick={() => enviar('teste')}>Enviar teste</button></div>
+            <button className="sm" disabled={ocupado} onClick={() => clicar('teste', () => enviar('teste'))}>{ocupado ? 'Enviando…' : 'Enviar teste'}</button></div>
           <p className="note" style={{ margin: '4px 0 0' }}>Digite qualquer celular seu (com DDD). Se deixar vazio, vai para os números de teste salvos em Integrações.</p></div>
         <p className="note" style={{ marginTop: 8 }}>{destino.length} contato(s) deste público têm celular com opt-in de SMS/RCS{destino.length === RCS_REAL.lote ? ` (máximo de ${RCS_REAL.lote} por disparo)` : ''}. Registre o opt-in na ficha de cada contato.</p>
         {(() => { const t = tarifa ?? st.tarifa ?? null; return <p className="note bc-custo"><b>Custo estimado:</b> {t == null ? `sem preço cadastrado (digite o do seu contrato em Integrações › ${nome})` : `${brl(t)} por disparo · ${brl(t * destino.length)} para ${destino.length} contato(s)`}</p>; })()}
         {destino.length > 0 && (!confirmando
-          ? <button className="sm pri" disabled={travado} onClick={() => setConfirmando(true)}>Disparar para {destino.length} contato(s)</button>
+          ? <button className="sm pri" disabled={ocupado} onClick={() => clicar('contatos', () => setConfirmando(true))}>Disparar para {destino.length} contato(s)</button>
           : <div className="bc-confirma" role="alertdialog" aria-label="Confirmar disparo">
               <p style={{ margin: '0 0 6px' }}>Enviar agora para {destino.length} celular(es) de verdade? Não dá para desfazer.</p>
               <p className="note" style={{ margin: '0 0 6px' }}>{destino.slice(0, 8).map((d) => `${d.nome} (${d.para})`).join(' · ')}{destino.length > 8 ? ` e mais ${destino.length - 8}` : ''}</p>
-              <div className="row"><button className="sm pri" disabled={travado} onClick={() => enviar('contatos')}>{ocupado ? 'Enviando…' : 'Sim, disparar'}</button><button className="sm" onClick={() => setConfirmando(false)} disabled={ocupado}>Cancelar</button></div>
+              <div className="row"><button className="sm pri" disabled={ocupado} onClick={() => clicar('contatos', () => enviar('contatos'))}>{ocupado ? 'Enviando…' : 'Sim, disparar'}</button><button className="sm" onClick={() => setConfirmando(false)} disabled={ocupado}>Cancelar</button></div>
             </div>)}
       </>)}
-      {msg && <p className={msg.ok ? 'ok note' : 'rD note'} role="status">{msg.t}</p>}
+      <Retorno ocupado={ocupado} msg={msg} />
       {st && st.ultimos.length > 0 && (<>
         <div className="row" style={{ justifyContent: 'space-between', marginTop: 10 }}><b style={{ fontSize: 13 }}>Últimos envios</b><button className="sm" onClick={carregar}>Atualizar</button></div>
         <table style={{ marginTop: 4 }}><tbody>{st.ultimos.map((m) => { const [rot, cls] = ST[m.status] ?? [m.status, 'neutro']; return (
-          <tr key={m.id}><td className="n">{hora(m.quando)}</td><td>{m.para}{m.teste ? ' · teste' : ''}</td><td>{m.canal === 'rcs' ? 'RCS' : m.canal === 'sms' ? 'SMS' : '—'}</td><td className={cls}>{rot}{m.erro ? ` · ${m.erro.slice(0, 80)}` : ''}</td></tr>); })}</tbody></table>
+          <tr key={m.id}><td className="n">{hora(m.quando)}</td><td>{m.para}{m.teste ? ' · teste' : ''}</td><td>{m.canal === 'rcs' ? 'RCS' : m.canal === 'sms' ? 'SMS' : '—'}</td><td className={cls}>{rot}{m.erro ? ` · ${m.erro}` : ''}</td></tr>); })}</tbody></table>
       </>)}
     </div>
   );
