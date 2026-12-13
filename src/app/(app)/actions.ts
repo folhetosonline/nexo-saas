@@ -268,6 +268,7 @@ export async function saveRota(f: FormData) {
   if (connector === 'whatsapp-cloud') for (const k of ['phoneNumberId', 'wabaId']) if (config[k]) config[k] = String(config[k]).replace(/\D/g, '');
   config.cbKey = typeof atual?.config?.cbKey === 'string' ? atual.config.cbKey : token(24);
   if (connector === 'whatsapp-cloud') config.verifyToken = typeof atual?.config?.verifyToken === 'string' ? atual.config.verifyToken : token(18);
+  config.salvoEm = new Date().toISOString(); // mostrado no próprio quadro: “Salvo às …”
   let seg: Record<string, string> = {};
   try { if (atual?.secret) seg = JSON.parse(decrypt(atual.secret)); } catch { seg = {}; }
   for (const [k, v] of f.entries()) if (k.startsWith('seg.') && String(v).trim()) seg[k.slice(4)] = k === 'seg.privateKey' ? String(v).trim() : String(v).replace(/[\s​-‍﻿ ]/g, '');
@@ -295,7 +296,9 @@ export async function testVonage(f: FormData) {
     const m = e instanceof Error ? e.message : String(e);
     msg = /401|unauthor|invalid credentials/i.test(m) ? 'A Vonage não aceitou a API Key com esse API Secret. Copie os dois de novo em API Settings.' : /404/.test(m) ? 'A Vonage não achou essa Application nesta conta. Confira o Application ID.' : /pkcs8|key|asn1|decode/i.test(m) ? 'A chave privada não pôde ser lida. Cole o conteúdo inteiro do arquivo private.key, com as linhas BEGIN e END.' : `A Vonage recusou: ${m}`;
   }
-  await db.update(schema.connections).set({ lastError: ok ? null : msg }).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'vonage-rcs')));
+  const [row] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'vonage-rcs'))).limit(1);
+  // o resultado fica guardado e aparece dentro do próprio quadro (o aviso do topo da página passa despercebido)
+  if (row) await db.update(schema.connections).set({ lastError: ok ? null : msg, config: { ...row.config, ultimoTeste: { ok, msg, em: new Date().toISOString() } } }).where(eq(schema.connections.id, row.id));
   await flash(`${ok ? '✓' : '✕'} ${msg}`);
   revalidatePath('/integracoes');
 }
@@ -318,7 +321,9 @@ export async function testWhatsapp(f: FormData) {
     const m = e instanceof Error ? e.message : String(e);
     msg = /190|token|OAuth/i.test(m) ? 'A Meta não aceitou o token. Gere um token permanente do Usuário do sistema com as permissões whatsapp_business_messaging e whatsapp_business_management.' : /100|does not exist|Unsupported get/i.test(m) ? 'A Meta não achou esse Phone Number ID ou WABA ID com esse token. Confira os dois em WhatsApp › Configuração da API.' : `A Meta recusou: ${m}`;
   }
-  await db.update(schema.connections).set({ lastError: ok ? null : msg }).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'whatsapp-cloud')));
+  const [row] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'whatsapp-cloud'))).limit(1);
+  // o resultado fica guardado e aparece dentro do próprio quadro (o aviso do topo da página passa despercebido)
+  if (row) await db.update(schema.connections).set({ lastError: ok ? null : msg, config: { ...row.config, ultimoTeste: { ok, msg, em: new Date().toISOString() } } }).where(eq(schema.connections.id, row.id));
   await flash(`${ok ? '✓' : '✕'} ${msg}`);
   revalidatePath('/integracoes');
 }
