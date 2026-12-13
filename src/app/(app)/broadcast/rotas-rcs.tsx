@@ -17,7 +17,7 @@ export function useRotas() {
 export function ChipsRotas({ rotas, canal }: { rotas: EstadoRota[]; canal: 'rcs' | 'whatsapp' }) {
   return (
     <p className="note bc-rotas">Rotas de {canal === 'rcs' ? 'RCS' : 'WhatsApp'}: {rotas.filter((r) => r.canal === canal).map((r) => (
-      <span key={r.id} className={`bc-rota ${r.ligada && r.configurada ? 'ok' : r.ligada ? 'rC' : 'muted'}`}>{r.ligada ? '●' : '○'} {r.nome} {r.ligada ? (r.configurada ? 'ligada' : 'ligada, falta configurar') : 'desligada'}</span>))}
+      <span key={r.id} className={`bc-rota ${r.ligada && r.configurada ? 'ok' : r.ligada ? 'rC' : 'muted'}`}>{r.ligada ? '●' : '○'} {r.nome} {r.ligada ? (r.aviso ?? (r.configurada ? 'ligada' : 'ligada, falta configurar')) : 'desligada'}</span>))}
       {' '}<a href="/integracoes#rotas">ligar ou desligar</a></p>
   );
 }

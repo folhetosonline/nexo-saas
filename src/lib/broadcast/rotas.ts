@@ -51,6 +51,6 @@ export function custoBase(tarifa: number | null, quantidade: number) {
   return { porDisparo: tarifa, quantidade, total: tarifa == null ? null : +(tarifa * quantidade).toFixed(2) };
 }
 
-export type EstadoRota = { id: RotaId; nome: string; canal: 'rcs' | 'whatsapp'; api: string; ligada: boolean; configurada: boolean; problema?: string };
+export type EstadoRota = { id: RotaId; nome: string; canal: 'rcs' | 'whatsapp'; api: string; ligada: boolean; configurada: boolean; problema?: string; aviso?: string };
 /** Rotas por onde um canal pode sair agora: ligadas e configuradas, na ordem de preferência. */
 export const rotasDisponiveis = (estado: EstadoRota[], canal: 'rcs' | 'whatsapp') => estado.filter((r) => r.canal === canal && r.ligada && r.configurada);

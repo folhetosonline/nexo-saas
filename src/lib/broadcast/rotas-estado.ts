@@ -14,6 +14,13 @@ export async function estadoRotas(orgId: string): Promise<EstadoRota[]> {
     const c = conns.find((x) => x.connector === id), ligada = c ? c.enabled : id === 'twilio-rcs' && !!process.env.TWILIO_ACCOUNT_SID;
     const pronta = id === 'twilio-rcs' ? !!(await carregarTwilio(orgId).catch(() => null)) : id === 'vonage-rcs' ? !!(await carregarVonage(orgId).catch(() => null)) : !!(await carregarWa(orgId).catch(() => null));
     const probs = pronta ? [] : (await (id === 'twilio-rcs' ? diagnosticoTwilio(orgId) : id === 'vonage-rcs' ? diagnosticoVonage(orgId) : diagnosticoWa(orgId)).catch(() => [] as string[])).filter((p) => !/desligada|Pausado/.test(p));
+    // Vonage com conta, Application e chave OK, só esperando a aprovação do agente RCS: não é "falta configurar"
+    const semAgente = id === 'vonage-rcs' && !!c && !String((c.config as Record<string, unknown> | null)?.agentId ?? '').trim();
+    const soFaltaAgente = semAgente && !pronta && probs.length > 0 && probs.every((p) => /agente RCS/.test(p));
+    if (semAgente && (pronta || soFaltaAgente)) {
+      const aviso = pronta ? 'conectada, aguardando agente RCS (envia SMS)' : 'conectada, aguardando agente RCS';
+      return { id, nome: ROTAS[id].nome, canal: ROTAS[id].canal, api: ROTAS[id].api, ligada, configurada: pronta, aviso, ...(pronta ? {} : { problema: 'Para enviar por SMS enquanto o agente não sai, preencha o “Remetente do SMS de reserva” no quadro da Vonage.' }) };
+    }
     return { id, nome: ROTAS[id].nome, canal: ROTAS[id].canal, api: ROTAS[id].api, ligada, configurada: pronta || (!ligada && probs.length === 0 && !!c), ...(probs[0] ? { problema: probs[0] } : {}) };
   }));
 }

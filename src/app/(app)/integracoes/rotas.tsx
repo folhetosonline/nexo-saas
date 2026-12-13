@@ -30,7 +30,7 @@ export function RotasDeEnvio({ rotas }: { rotas: EstadoRota[] }) {
       <table><tbody>{rotas.map((r) => (
         <tr key={r.id}>
           <td><b>{r.canal === 'rcs' ? 'RCS' : 'WhatsApp'} · {r.nome}</b><br /><span className="note">{ROTAS[r.id].resumo}</span></td>
-          <td className={r.ligada ? (r.configurada ? 'ok' : 'rC') : 'muted'}>{r.ligada ? (r.configurada ? 'Ligada e pronta' : 'Ligada, falta configurar') : 'Desligada'}{r.problema && r.ligada ? <><br /><span className="note">{r.problema}</span></> : null}</td>
+          <td className={r.ligada ? (r.configurada ? 'ok' : 'rC') : 'muted'}>{r.ligada ? (r.aviso ? `Ligada, ${r.aviso}` : r.configurada ? 'Ligada e pronta' : 'Ligada, falta configurar') : 'Desligada'}{r.problema && r.ligada ? <><br /><span className="note">{r.problema}</span></> : null}</td>
           <td className="n"><form action={alternarRotaAction}><input type="hidden" name="rota" value={r.id} /><input type="hidden" name="ligar" value={r.ligada ? '0' : '1'} />
             <button className={`sm ${r.ligada ? '' : 'pri'}`} role="switch" aria-checked={r.ligada} aria-label={`${r.ligada ? 'Desligar' : 'Ligar'} ${r.nome}`}>{r.ligada ? 'Desligar' : 'Ligar'}</button></form>
             <a className="note" href={`#${ROTAS[r.id].ancora}`}>configurar</a></td>
