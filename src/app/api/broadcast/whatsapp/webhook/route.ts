@@ -6,6 +6,7 @@ import { PALAVRAS_SAIR, PALAVRAS_VOLTAR } from '@/lib/broadcast/envio';
 import { e164 } from '@/lib/broadcast/twilio';
 import { CONECTOR_WA, assinaturaMetaValida, carregarWa, enviarTextoWa } from '@/lib/broadcast/whatsapp';
 import { registrarResposta } from '@/lib/broadcast/rotas-estado';
+import { chaveRetorno } from '@/lib/broadcast/retorno';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WA_SAIU = 'NEXO: pronto, você saiu e não vai receber mais mensagens nossas por aqui. Se mudar de ideia, responda VOLTAR.';
@@ -20,7 +21,7 @@ async function conexao(org: string) {
 /** Verificação do webhook pela Meta (hub.challenge). */
 export async function GET(req: Request) {
   const u = new URL(req.url), c = await conexao(u.searchParams.get('org') ?? '');
-  const vt = typeof c?.config?.verifyToken === 'string' ? c.config.verifyToken : '';
+  const vt = c ? chaveRetorno(c.orgId, 'wa-verify') : '';
   if (u.searchParams.get('hub.mode') === 'subscribe' && vt && safeEqual(vt, u.searchParams.get('hub.verify_token') ?? '')) return new NextResponse(u.searchParams.get('hub.challenge') ?? '', { status: 200 });
   return new NextResponse('token inválido', { status: 403 });
 }

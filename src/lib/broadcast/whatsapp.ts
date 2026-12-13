@@ -5,6 +5,7 @@ import { db, schema } from '@/db';
 import { decrypt, safeEqual } from '@/lib/crypto';
 import { e164 } from './twilio';
 import { lerValor } from './rotas';
+import { chaveRetorno } from './retorno';
 
 /**
  * WhatsApp Business Platform, Cloud API da Meta (sem intermediário: paga só a tarifa da Meta).
@@ -46,7 +47,7 @@ export async function carregarWa(orgId: string, { mesmoDesligada = false } = {})
   return {
     phoneNumberId: String(cfg.phoneNumberId), wabaId: String(cfg.wabaId), token: seg.token!, appSecret: seg.appSecret || undefined,
     testNumbers: String(cfg.testNumbers ?? '').split(/[\s,;]+/).map(e164).filter((x): x is string => !!x),
-    cbKey: typeof cfg.cbKey === 'string' ? cfg.cbKey : undefined, verifyToken: typeof cfg.verifyToken === 'string' ? cfg.verifyToken : undefined, tarifa: lerValor(cfg.tarifa),
+    cbKey: chaveRetorno(orgId, 'whatsapp'), verifyToken: chaveRetorno(orgId, 'wa-verify'), tarifa: lerValor(cfg.tarifa),
   };
 }
 

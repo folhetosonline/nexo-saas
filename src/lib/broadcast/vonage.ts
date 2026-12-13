@@ -8,6 +8,7 @@ import { MIDIAS, preencher, type Contato, type Passo } from './canais';
 import { RCS_REAL } from './envio';
 import { e164 } from './twilio';
 import { lerValor } from './rotas';
+import { chaveRetorno } from './retorno';
 
 /**
  * Vonage Messages API com agente RCS (Brasil: Android) e SMS de reserva no mesmo pedido (failover).
@@ -74,7 +75,7 @@ export async function carregarVonage(orgId: string, { paraTeste = false } = {}):
     applicationId: String(cfg.applicationId), apiKey: String(cfg.apiKey).trim(), apiSecret: seg.apiSecret!, privateKey: seg.privateKey!,
     agentId: String(cfg.agentId ?? '').trim(), smsFrom: String(cfg.smsFrom ?? '').replace(/^\+/, '').trim() || undefined,
     testNumbers: String(cfg.testNumbers ?? '').split(/[\s,;]+/).map(e164).filter((x): x is string => !!x),
-    cbKey: typeof cfg.cbKey === 'string' ? cfg.cbKey : undefined, tarifa: lerValor(cfg.tarifa), regiao: String(cfg.regiao ?? 'api'),
+    cbKey: chaveRetorno(orgId, 'vonage'), tarifa: lerValor(cfg.tarifa), regiao: String(cfg.regiao ?? 'api'),
   };
 }
 

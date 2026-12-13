@@ -4,6 +4,7 @@ import { jwtVerify } from 'jose';
 import { db, schema } from '@/db';
 import { safeEqual } from '@/lib/crypto';
 import { CONECTOR_VONAGE, lerSegredo } from '@/lib/broadcast/vonage';
+import { chaveRetorno } from '@/lib/broadcast/retorno';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,7 +29,8 @@ export async function lerVonage(req: Request): Promise<{ org: string; p: Record<
       ok = !payload.payload_hash || safeEqual(String(payload.payload_hash), hash);
     } catch { ok = false; }
   }
-  if (!ok && chave) ok = safeEqual(chave, u.searchParams.get('k') ?? '');
+  const k = u.searchParams.get('k') ?? '';
+  if (!ok && k) ok = safeEqual(chaveRetorno(org, 'vonage'), k) || (!!chave && safeEqual(chave, k));
   if (!ok) return null;
   try { return { org, p: JSON.parse(corpo || '{}') as Record<string, unknown> }; } catch { return null; }
 }

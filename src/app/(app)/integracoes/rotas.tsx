@@ -3,6 +3,8 @@ import { dth } from '@/components/ui';
 import { ROTAS, TARIFA_DATA, TARIFA_TWILIO_USD, TARIFA_WA, COTACAO_REF, brl, type EstadoRota } from '@/lib/broadcast/rotas';
 import { lerSegredo } from '@/lib/broadcast/vonage';
 import { lerSegredoWa } from '@/lib/broadcast/whatsapp';
+import { chaveRetorno } from '@/lib/broadcast/retorno';
+import { Copiar } from './copiar';
 import { alternarRotaAction, saveRota, testVonage, testWhatsapp } from '../actions';
 
 type Conn = { connector: string; enabled: boolean; config: Record<string, unknown>; secret: string | null; lastError: string | null; lastRunAt: Date | null } | undefined;
@@ -30,7 +32,7 @@ export function RotasDeEnvio({ rotas }: { rotas: EstadoRota[] }) {
 
 export function QuadroVonage({ c, base, org, probs }: { c: Conn; base: string; org: string; probs: string[] }) {
   const cfg = (c?.config ?? {}) as Record<string, string>, seg = lerSegredo(c?.secret);
-  const k = cfg.cbKey ? `&k=${cfg.cbKey}` : '';
+  const k = `&k=${chaveRetorno(org, 'vonage')}`;
   return (
     <form action={saveRota} className="card" id="vonage" style={{ marginBottom: 14 }}><input type="hidden" name="connector" value="vonage-rcs" />
       <h2>RCS · Vonage (Messages API, com SMS de reserva)</h2>
@@ -38,6 +40,9 @@ export function QuadroVonage({ c, base, org, probs }: { c: Conn; base: string; o
       <div className={probs.length ? 'rD note' : 'note'} role="status"><b>Situação agora:</b> {probs.length ? <ul style={{ margin: '4px 0 0 18px' }}>{probs.map((p) => <li key={p}>{p}</li>)}</ul> : 'dados completos. Clique em “Salvar e testar conexão” para conferir com a Vonage.'}</div>
       {c?.lastError && <p className="rD note">Último teste: {c.lastError.slice(0, 300)}</p>}
       {c?.lastRunAt && <p className="note">Último disparo {dth(c.lastRunAt)}.</p>}
+      <div className="bc-confirma" style={{ margin: '8px 0' }}><p className="note" style={{ margin: '0 0 6px' }}><b>Cole estes dois endereços na Application da Vonage</b> (Capabilities › Messages), método POST:</p>
+        <Copiar rotulo="Inbound URL" valor={`${base}/api/broadcast/vonage/entrada?org=${org}${k}`} />
+        <Copiar rotulo="Status URL" valor={`${base}/api/broadcast/vonage/status?org=${org}${k}`} /></div>
       <p className="note">No painel da Vonage (dashboard.nexmo.com): 1) copie a <b>API Key</b> e o <b>API Secret</b> no topo; 2) em Applications › Create, ligue “Messages”, clique em “Generate public and private key” e guarde o <b>private.key</b>; 3) cole o <b>Application ID</b>; 4) peça o agente RCS (RBM) do Brasil com o CNPJ 64.483.888/0001-43 e, quando aprovado, vincule-o à Application e cole o <b>Agent ID</b>.</p>
       <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="vg-key">API Key</label><input id="vg-key" name="cfg.apiKey" defaultValue={cfg.apiKey ?? ''} placeholder="ex.: a1b2c3d4" {...SEM_AUTO} /></div>
         <div className="f" style={{ flex: 1 }}><label htmlFor="vg-sec">API Secret</label><input id="vg-sec" name="seg.apiSecret" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.apiSecret ? '•••••• salvo (deixe vazio para manter)' : ''} /></div></div>
@@ -48,7 +53,6 @@ export function QuadroVonage({ c, base, org, probs }: { c: Conn; base: string; o
         <div className="f" style={{ flex: 1 }}><label htmlFor="vg-tar">Preço por mensagem do seu contrato (R$)</label><input id="vg-tar" name="cfg.tarifa" defaultValue={cfg.tarifa ?? ''} placeholder="ex.: 0,35" inputMode="decimal" /></div></div>
       <div className="f"><label htmlFor="vg-test">Números de teste (até 5; na Vonage, os celulares de teste precisam estar liberados no agente)</label><input id="vg-test" name="cfg.testNumbers" defaultValue={cfg.testNumbers ?? ''} placeholder="+55 65 99999-0000" /></div>
       <div className="f"><label htmlFor="vg-sig">Signature Secret (recomendado: confere a assinatura dos webhooks)</label><input id="vg-sig" name="seg.signatureSecret" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.signatureSecret ? '•••••• salvo (deixe vazio para manter)' : 'Settings › API settings › Signature secret'} /></div>
-      {cfg.cbKey && <p className="note">Na Application da Vonage, em Messages, cole: Inbound URL <code className="k">{base}/api/broadcast/vonage/entrada?org={org}{k}</code> e Status URL <code className="k">{base}/api/broadcast/vonage/status?org={org}{k}</code>.</p>}
       <div className="row"><button className="sm">Salvar</button><button className="sm pri" formAction={testVonage}>Salvar e testar conexão</button><span className="note">{c?.enabled === false ? 'Rota desligada: ligue em “Rotas de envio”.' : ''}</span></div>
       <p className="note"><a href="https://developer.vonage.com/en/messages/concepts/rcs-coverage" target="_blank" rel="noreferrer">Cobertura de RCS da Vonage</a> · <a href="https://www.vonage.com.br/communications-apis/messages/pricing/" target="_blank" rel="noreferrer">Preços</a></p>
     </form>
@@ -57,7 +61,7 @@ export function QuadroVonage({ c, base, org, probs }: { c: Conn; base: string; o
 
 export function QuadroWhatsapp({ c, base, org, probs }: { c: Conn; base: string; org: string; probs: string[] }) {
   const cfg = (c?.config ?? {}) as Record<string, string>, seg = lerSegredoWa(c?.secret);
-  const url = `${base}/api/broadcast/whatsapp/webhook?org=${org}${!seg.appSecret && cfg.cbKey ? `&k=${cfg.cbKey}` : ''}`;
+  const url = `${base}/api/broadcast/whatsapp/webhook?org=${org}&k=${chaveRetorno(org, 'whatsapp')}`, vt = chaveRetorno(org, 'wa-verify');
   return (
     <form action={saveRota} className="card" id="whatsapp" style={{ marginBottom: 14 }}><input type="hidden" name="connector" value="whatsapp-cloud" />
       <h2>WhatsApp Business · Cloud API da Meta</h2>
@@ -73,7 +77,9 @@ export function QuadroWhatsapp({ c, base, org, probs }: { c: Conn; base: string;
       <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-test">Números de teste (até 5)</label><input id="wa-test" name="cfg.testNumbers" defaultValue={cfg.testNumbers ?? ''} placeholder="+55 65 99999-0000" /></div>
         <div className="f" style={{ flex: 1 }}><label htmlFor="wa-tar">Preço por mensagem de marketing (R$, opcional)</label><input id="wa-tar" name="cfg.tarifa" defaultValue={cfg.tarifa ?? ''} placeholder={`vazio = tabela da Meta (${brl(TARIFA_WA.MARKETING)})`} inputMode="decimal" /></div></div>
       {(() => { const ts = Object.values((c?.config?.templateStatus ?? {}) as Record<string, { nome: string; idioma?: string; evento: string; motivo: string | null; em: string }>).sort((x, y) => y.em.localeCompare(x.em)).slice(0, 8); return ts.length ? <div className="note"><b>Avisos da Meta sobre templates:</b><ul style={{ margin: '4px 0 0 18px' }}>{ts.map((t) => <li key={t.nome + t.idioma} className={/APPROVED/.test(t.evento) ? 'ok' : /REJECTED|DISABLED|PAUSED/.test(t.evento) ? 'rD' : ''}>{t.nome} ({t.idioma}): {t.evento === 'APPROVED' ? 'aprovado' : t.evento === 'REJECTED' ? 'recusado' : t.evento === 'PAUSED' ? 'pausado por baixa qualidade' : t.evento === 'DISABLED' ? 'desativado' : t.evento}{t.motivo ? ` · motivo: ${t.motivo}` : ''} · {dth(new Date(t.em))}</li>)}</ul></div> : null; })()}
-      {cfg.verifyToken && <p className="note">No app da Meta, em WhatsApp › Configuração › Webhook: URL de callback <code className="k">{url}</code>, token de verificação <code className="k">{cfg.verifyToken}</code>. Assine os campos <b>messages</b>, <b>message_template_status_update</b> e <b>template_category_update</b>.</p>}
+      <div className="bc-confirma" style={{ margin: '8px 0' }}><p className="note" style={{ margin: '0 0 6px' }}><b>Cole no app da Meta</b>, em WhatsApp › Configuração › Webhook, e assine os campos <b>messages</b>, <b>message_template_status_update</b> e <b>template_category_update</b>:</p>
+        <Copiar rotulo="URL de callback" valor={url} />
+        <Copiar rotulo="Token de verificação" valor={vt} /></div>
       <div className="row"><button className="sm">Salvar</button><button className="sm pri" formAction={testWhatsapp}>Salvar e testar conexão</button><span className="note">{c?.enabled === false ? 'Rota desligada: ligue em “Rotas de envio”.' : ''}</span></div>
       <p className="note"><a href="https://developers.facebook.com/docs/whatsapp/pricing" target="_blank" rel="noreferrer">Preços oficiais da Meta</a> · Crie e escolha templates no próprio Broadcast, no passo de WhatsApp.</p>
     </form>
