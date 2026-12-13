@@ -13,14 +13,23 @@ import { decrypt, safeEqual } from '@/lib/crypto';
 export type TwilioCfg = { accountSid: string; /** SK... quando a conexão usa API Key (recomendado pela Twilio); authToken guarda então o API Key Secret. */ apiKeySid?: string; /** Chave das URLs de retorno quando não há Auth Token para conferir a assinatura. */ cbKey?: string; authToken: string; messagingServiceSid: string; fallbackFrom?: string; testNumbers: string[]; templates: Record<string, string> };
 export const CONECTOR = 'twilio-rcs';
 
-/** Normaliza celular brasileiro para E.164 (+55DDXXXXXXXXX). Devolve null se não parecer celular válido. */
+/**
+ * Normaliza celular brasileiro para E.164 (+55 DD 9XXXX-XXXX). Celular no Brasil tem 9 dígitos começando com 9;
+ * no formato antigo de 8 dígitos (começando com 6-9) o 9 da frente é colocado. Fixo (começa com 2-5) não recebe SMS/RCS: null.
+ * Números de fora do Brasil, com + e DDI diferente de 55, passam como vieram.
+ */
 export function e164(tel: string | null | undefined): string | null {
   if (!tel) return null;
   let d = tel.replace(/\D/g, '');
-  if (tel.trim().startsWith('+')) return /^\d{10,15}$/.test(d) ? `+${d}` : null;
   if (d.startsWith('00')) d = d.slice(2);
+  if (tel.trim().startsWith('+') && !d.startsWith('55')) return /^\d{10,15}$/.test(d) ? `+${d}` : null;
+  if (d.startsWith('0') && (d.length === 11 || d.length === 12)) d = d.slice(1); // 0 de discagem interurbana
   if (d.length === 10 || d.length === 11) d = `55${d}`;
-  if (d.startsWith('55') && (d.length === 12 || d.length === 13)) return `+${d}`;
+  if (!d.startsWith('55')) return null;
+  const ddd = d.slice(2, 4), num = d.slice(4);
+  if (!/^[1-9][1-9]$/.test(ddd)) return null;
+  if (num.length === 8 && /^[6-9]/.test(num)) return `+55${ddd}9${num}`;
+  if (num.length === 9 && num.startsWith('9')) return `+55${ddd}${num}`;
   return null;
 }
 export const mascarar = (n: string) => n.replace(/^(\+\d{4})\d+(\d{4})$/, '$1•••••$2');

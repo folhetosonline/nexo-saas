@@ -47,6 +47,10 @@ describe('telefone e assinatura', () => {
     expect(e164('+55 65 99999-0000')).toBe('+5565999990000');
     expect(e164('5565999990000')).toBe('+5565999990000');
     expect(e164('123')).toBeNull();
+    expect(e164('+55 31 9772-8111')).toBe('+5531997728111'); // celular no formato antigo ganha o 9
+    expect(e164('31 3772-8111')).toBeNull(); // fixo não recebe SMS
+    expect(e164('031 99772-8111')).toBe('+5531997728111');
+    expect(e164('+1 415 555 0100')).toBe('+14155550100');
   });
   it('confere X-Twilio-Signature', () => {
     const url = 'https://app.exemplo/api/broadcast/rcs/status?org=1', p = { MessageSid: 'SM1', MessageStatus: 'delivered' };

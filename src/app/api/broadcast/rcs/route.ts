@@ -62,7 +62,7 @@ export async function POST(req: Request) {
   if (b.modo === 'teste') {
     // número digitado na hora pelo próprio usuário vale como o consentimento dele para o teste
     const digitado = b.numeroTeste ? e164(b.numeroTeste) : null;
-    if (b.numeroTeste && !digitado) return NextResponse.json({ error: 'Número de teste inválido. Use DDD e número, por exemplo (65) 99999-0000 ou +55 65 99999-0000.' }, { status: 400 });
+    if (b.numeroTeste && !digitado) return NextResponse.json({ error: 'Número de teste inválido: precisa ser celular (DDD + 9 dígitos começando com 9), por exemplo (31) 99772-8111. Telefone fixo não recebe SMS/RCS.' }, { status: 400 });
     const nums = digitado ? [digitado] : cfg.testNumbers.slice(0, 5);
     if (!nums.length) return NextResponse.json({ error: 'Digite o número para o teste.' }, { status: 400 });
     alvos = nums.map((to) => ({ to, accountId: null, contato: { id: 'teste', nome: 'Teste NEXO', cargo: null, empresa: 'Fazenda Teste', contaId: '', tipo: 'produtor', municipio: 'Lucas do Rio Verde', uf: 'MT', cultura: 'Soja', areaHa: 1000, etapa: null, email: null, telefone: to, whatsappOptIn: false, optOut: false } }));
