@@ -10,3 +10,10 @@ export function chaveRetorno(org: string, uso: 'vonage' | 'whatsapp' | 'wa-verif
   if (!seg) throw new Error('SESSION_SECRET não configurada');
   return createHmac('sha256', seg).update(`nexo-retorno:${uso}:${org}`).digest('base64url').slice(0, 24);
 }
+
+/** Chave das URLs curtas (sem ?org=), usadas quando há uma única empresa com a rota; a empresa é achada pela conexão. */
+export function chaveGlobal(uso: 'vonage') {
+  const seg = process.env.SESSION_SECRET ?? process.env.ENCRYPTION_KEY ?? '';
+  if (!seg) throw new Error('SESSION_SECRET não configurada');
+  return createHmac('sha256', seg).update(`nexo-retorno-global:${uso}`).digest('base64url').slice(0, 24);
+}

@@ -28,7 +28,7 @@ export default async function Integracoes() {
   const deliveries = eps.length ? await db.select().from(schema.webhookDeliveries).where(inArray(schema.webhookDeliveries.endpointId, eps.map((e) => e.id))).orderBy(desc(schema.webhookDeliveries.createdAt)).limit(15) : [];
   const events = await db.select().from(schema.inboundEvents).where(eq(schema.inboundEvents.orgId, s.org)).orderBy(desc(schema.inboundEvents.receivedAt)).limit(10);
   const keys = await db.select().from(schema.apiKeys).where(eq(schema.apiKeys.orgId, s.org));
-  const [rotas, vgProbs, waProbs] = await Promise.all([estadoRotas(s.org), diagnosticoVonage(s.org).catch(() => []), diagnosticoWa(s.org).catch(() => [])]);
+  const [rotas, vgProbs, waProbs, vgOrgs] = await Promise.all([estadoRotas(s.org), diagnosticoVonage(s.org).catch(() => []), diagnosticoWa(s.org).catch(() => []), db.select({ orgId: schema.connections.orgId }).from(schema.connections).where(eq(schema.connections.connector, 'vonage-rcs')).limit(2)]);
   const twProbs = await diagnosticoTwilio(s.org).catch((e) => [`Erro ao ler a configuração: ${e instanceof Error ? e.message : e}`]);
   return (
     <>
@@ -75,7 +75,7 @@ export default async function Integracoes() {
           <p className="note"><a href="https://www.twilio.com/en-us/guidelines/br/rcs" target="_blank" rel="noreferrer">Requisitos do RCS no Brasil (CNPJ, aprovação da marca e das operadoras)</a></p>
         </form>); })()}
 
-      <QuadroVonage c={conns.find((x) => x.connector === 'vonage-rcs')} base={base} org={s.org} probs={vgProbs} />
+      <QuadroVonage c={conns.find((x) => x.connector === 'vonage-rcs')} base={base} org={s.org} probs={vgProbs} curta={vgOrgs.length <= 1 && vgOrgs.every((x) => x.orgId === s.org)} />
       <QuadroWhatsapp c={conns.find((x) => x.connector === 'whatsapp-cloud')} base={base} org={s.org} probs={waProbs} />
 
       <div className="card scroll" style={{ marginBottom: 14 }}><h2>Webhooks de entrada (leads)</h2>

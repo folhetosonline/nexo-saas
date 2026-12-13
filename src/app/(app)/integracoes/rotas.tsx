@@ -3,7 +3,7 @@ import { dth } from '@/components/ui';
 import { ROTAS, TARIFA_DATA, TARIFA_TWILIO_USD, TARIFA_WA, COTACAO_REF, brl, type EstadoRota } from '@/lib/broadcast/rotas';
 import { lerSegredo } from '@/lib/broadcast/vonage';
 import { lerSegredoWa } from '@/lib/broadcast/whatsapp';
-import { chaveRetorno } from '@/lib/broadcast/retorno';
+import { chaveGlobal, chaveRetorno } from '@/lib/broadcast/retorno';
 import { Copiar } from './copiar';
 import { alternarRotaAction, saveRota, testVonage, testWhatsapp } from '../actions';
 
@@ -30,7 +30,7 @@ export function RotasDeEnvio({ rotas }: { rotas: EstadoRota[] }) {
   );
 }
 
-export function QuadroVonage({ c, base, org, probs }: { c: Conn; base: string; org: string; probs: string[] }) {
+export function QuadroVonage({ c, base, org, probs, curta }: { c: Conn; base: string; org: string; probs: string[]; /** só esta empresa tem Vonage: usa a URL curta */ curta?: boolean }) {
   const cfg = (c?.config ?? {}) as Record<string, string>, seg = lerSegredo(c?.secret);
   const k = `&k=${chaveRetorno(org, 'vonage')}`;
   return (
@@ -41,8 +41,8 @@ export function QuadroVonage({ c, base, org, probs }: { c: Conn; base: string; o
       {c?.lastError && <p className="rD note">Último teste: {c.lastError.slice(0, 300)}</p>}
       {c?.lastRunAt && <p className="note">Último disparo {dth(c.lastRunAt)}.</p>}
       <div className="bc-confirma" style={{ margin: '8px 0' }}><p className="note" style={{ margin: '0 0 6px' }}><b>Cole estes dois endereços na Application da Vonage</b> (Capabilities › Messages), método POST:</p>
-        <Copiar rotulo="Inbound URL" valor={`${base}/api/broadcast/vonage/entrada?org=${org}${k}`} />
-        <Copiar rotulo="Status URL" valor={`${base}/api/broadcast/vonage/status?org=${org}${k}`} /></div>
+        <Copiar rotulo="Inbound URL" valor={curta ? `${base}/api/broadcast/vonage/entrada?k=${chaveGlobal('vonage')}` : `${base}/api/broadcast/vonage/entrada?org=${org}${k}`} />
+        <Copiar rotulo="Status URL" valor={curta ? `${base}/api/broadcast/vonage/status?k=${chaveGlobal('vonage')}` : `${base}/api/broadcast/vonage/status?org=${org}${k}`} /></div>
       <p className="note">No painel da Vonage (dashboard.nexmo.com): 1) copie a <b>API Key</b> e o <b>API Secret</b> no topo; 2) em Applications › Create, ligue “Messages”, clique em “Generate public and private key” e guarde o <b>private.key</b>; 3) cole o <b>Application ID</b>; 4) peça o agente RCS (RBM) do Brasil com o CNPJ 64.483.888/0001-43 e, quando aprovado, vincule-o à Application e cole o <b>Agent ID</b>.</p>
       <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="vg-key">API Key</label><input id="vg-key" name="cfg.apiKey" defaultValue={cfg.apiKey ?? ''} placeholder="ex.: a1b2c3d4" {...SEM_AUTO} /></div>
         <div className="f" style={{ flex: 1 }}><label htmlFor="vg-sec">API Secret</label><input id="vg-sec" name="seg.apiSecret" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.apiSecret ? '•••••• salvo (deixe vazio para manter)' : ''} /></div></div>
