@@ -1,3 +1,4 @@
+import { appUrl } from '@/lib/app-url';
 import type { CSSProperties } from 'react';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/db';
@@ -21,7 +22,7 @@ const SECRET_LABEL: Record<string, string> = { youtube: 'Chave da API (opcional 
 
 export default async function Integracoes() {
   const s = await requireSession(['admin', 'analista']);
-  const base = process.env.APP_URL ?? '';
+  const base = appUrl() ?? '';
   const conns = await db.select().from(schema.connections).where(eq(schema.connections.orgId, s.org));
   const inbound = await db.select().from(schema.inboundSecrets).where(eq(schema.inboundSecrets.orgId, s.org));
   const eps = await db.select().from(schema.webhookEndpoints).where(eq(schema.webhookEndpoints.orgId, s.org));

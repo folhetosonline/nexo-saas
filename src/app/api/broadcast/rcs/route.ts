@@ -1,3 +1,4 @@
+import { appUrl } from '@/lib/app-url';
 import { NextResponse } from 'next/server';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/db';
@@ -33,7 +34,7 @@ export async function GET() {
     db.select().from(schema.broadcastMessages).where(eq(schema.broadcastMessages.orgId, s.org)).orderBy(desc(schema.broadcastMessages.createdAt)).limit(20),
   ]);
   return NextResponse.json({
-    configurado: !!cfg, appUrl: !!process.env.APP_URL, podeEnviar: PODE.includes(s.role),
+    configurado: !!cfg, appUrl: !!appUrl(), podeEnviar: PODE.includes(s.role),
     testes: cfg?.testNumbers.map(mascarar) ?? [],
     elegiveis: lista.map((x) => ({ id: x.contato.id, nome: x.contato.nome, empresa: x.contato.empresa, para: mascarar(x.to) })),
     ultimos: ultimos.map((m) => ({ id: m.id, para: mascarar(m.to), teste: m.teste, status: m.status, canal: m.canal, erro: m.error, quando: m.createdAt })),
@@ -53,8 +54,8 @@ export async function POST(req: Request) {
 
   const cfg = await carregarTwilio(s.org);
   if (!cfg) return NextResponse.json({ error: 'Twilio não configurada. Preencha Account SID, Auth Token e Messaging Service em Integrações.' }, { status: 409 });
-  const appUrl = process.env.APP_URL;
-  if (!appUrl) return NextResponse.json({ error: 'APP_URL não configurada no servidor.' }, { status: 500 });
+  const base = appUrl();
+  if (!base) return NextResponse.json({ error: 'APP_URL não configurada no servidor.' }, { status: 500 });
   const vendedor = String(b.vendedor ?? s.name?.split(' ')[0] ?? 'consultor NEXO').slice(0, 60);
 
   let alvos: { to: string; contato: Contato; accountId: string | null }[];
@@ -73,12 +74,12 @@ export async function POST(req: Request) {
     if (!alvos.length) return NextResponse.json({ error: 'Nenhum dos contatos tem celular válido com opt-in de SMS/RCS.' }, { status: 400 });
   }
 
-  const { nomes, conteudo } = montarConteudo(passo, appUrl), hash = sha256(JSON.stringify(conteudo));
+  const { nomes, conteudo } = montarConteudo(passo, base), hash = sha256(JSON.stringify(conteudo));
   let sid: string;
   try { sid = await contentSid(s.org, cfg, hash, conteudo); }
   catch (e) { return NextResponse.json({ error: `A Twilio recusou o template: ${e instanceof Error ? e.message : e}` }, { status: 502 }); }
 
-  const callback = `${appUrl.replace(/\/$/, '')}/api/broadcast/rcs/status?org=${s.org}${sufixoRetorno(cfg)}`;
+  const callback = `${base}/api/broadcast/rcs/status?org=${s.org}${sufixoRetorno(cfg)}`;
   const resultado: { para: string; status: string; erro?: string }[] = [];
   for (const a of alvos) {
     const [m] = await db.insert(schema.broadcastMessages).values({ orgId: s.org, contactId: a.contato.id === 'teste' ? null : a.contato.id, userId: s.uid, to: a.to, teste: b.modo === 'teste', passo, status: 'enviando' }).returning();

@@ -1,3 +1,4 @@
+import { appUrl } from '@/lib/app-url';
 import { NextResponse } from 'next/server';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '@/db';
@@ -21,7 +22,7 @@ export async function GET() {
     db.select().from(schema.broadcastMessages).where(and(eq(schema.broadcastMessages.orgId, s.org), daRota)).orderBy(desc(schema.broadcastMessages.createdAt)).limit(20),
   ]);
   return NextResponse.json({
-    configurado: !!cfg, appUrl: !!process.env.APP_URL, podeEnviar: PODE.includes(s.role), testes: cfg?.testNumbers.map(mascarar) ?? [], tarifa: cfg?.tarifa ?? null,
+    configurado: !!cfg, appUrl: !!appUrl(), podeEnviar: PODE.includes(s.role), testes: cfg?.testNumbers.map(mascarar) ?? [], tarifa: cfg?.tarifa ?? null,
     elegiveis: lista.map((x) => ({ id: x.contato.id, nome: x.contato.nome, empresa: x.contato.empresa, para: mascarar(x.to) })),
     ultimos: ultimos.map((m) => ({ id: m.id, para: mascarar(m.to), teste: m.teste, status: m.status, canal: m.canal, erro: m.error, quando: m.createdAt })),
   });
@@ -39,8 +40,8 @@ export async function POST(req: Request) {
   if (erros.length) return NextResponse.json({ error: erros.join(' ') }, { status: 400 });
   const cfg = await carregarVonage(s.org);
   if (!cfg) return NextResponse.json({ error: 'A rota Vonage está desligada ou incompleta. Veja Integrações › RCS · Vonage.' }, { status: 409 });
-  const appUrl = process.env.APP_URL;
-  if (!appUrl) return NextResponse.json({ error: 'APP_URL não configurada no servidor.' }, { status: 500 });
+  const base = appUrl();
+  if (!base) return NextResponse.json({ error: 'APP_URL não configurada no servidor.' }, { status: 500 });
   const vendedor = String(b.vendedor ?? s.name?.split(' ')[0] ?? 'consultor NEXO').slice(0, 60);
 
   let alvos: { to: string; contato: Contato; accountId: string | null }[];
@@ -58,12 +59,12 @@ export async function POST(req: Request) {
     if (!alvos.length) return NextResponse.json({ error: 'Nenhum dos contatos tem celular válido com opt-in de SMS/RCS.' }, { status: 400 });
   }
 
-  const webhookUrl = `${appUrl.replace(/\/$/, '')}/api/broadcast/vonage/status?org=${s.org}${sufixoVonage(cfg)}`;
+  const webhookUrl = `${base}/api/broadcast/vonage/status?org=${s.org}${sufixoVonage(cfg)}`;
   const resultado: { para: string; status: string; erro?: string }[] = [];
   for (const a of alvos) {
     const [m] = await db.insert(schema.broadcastMessages).values({ orgId: s.org, contactId: a.contato.id === 'teste' ? null : a.contato.id, userId: s.uid, to: a.to, teste: b.modo === 'teste', passo: { ...passo, rota: CONECTOR_VONAGE }, status: 'enviando' }).returning();
     try {
-      const r = await enviarVonage(cfg, { to: a.to, msg: montarVonage(passo, a.contato, vendedor, appUrl), webhookUrl, ref: m.id });
+      const r = await enviarVonage(cfg, { to: a.to, msg: montarVonage(passo, a.contato, vendedor, base), webhookUrl, ref: m.id });
       await db.update(schema.broadcastMessages).set({ providerSid: r.message_uuid, status: 'submitted', updatedAt: new Date() }).where(eq(schema.broadcastMessages.id, m.id));
       if (a.accountId) await db.insert(schema.activities).values({ orgId: s.org, accountId: a.accountId, userId: s.uid, kind: 'sistema', body: `Broadcast RCS (Vonage) enviado para ${a.contato.nome}: ${passo.titulo}` });
       resultado.push({ para: mascarar(a.to), status: 'submitted' });
