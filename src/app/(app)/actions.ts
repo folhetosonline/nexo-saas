@@ -284,22 +284,22 @@ export async function testVonage(f: FormData) {
   try { await saveRota(f); } catch (e) { await flash(`✕ Não deu para salvar: ${e instanceof Error ? e.message : e}`); revalidatePath('/integracoes'); return; }
   const s = await requireSession(['admin']);
   const { carregarVonage, diagnosticoVonage, testarVonage } = await import('@/lib/broadcast/vonage');
-  let msg: string, ok = false;
+  let msg: string, ok = false, aviso = false;
   try {
     const todos = (await diagnosticoVonage(s.org)).filter((p) => !/desligada/.test(p));
     const semAgente = todos.some((p) => /agente RCS/.test(p)), probs = todos.filter((p) => !/agente RCS/.test(p));
     // o teste confere conta, Application e chave mesmo antes de a Vonage aprovar o agente RCS
     const cfg = probs.length ? null : await carregarVonage(s.org, { paraTeste: true });
     if (probs.length || !cfg) msg = `Ainda não dá para conectar. ${probs.join(' ')}`;
-    else { const r = await testarVonage(cfg); ok = !semAgente; msg = `Conexão OK com a Vonage: saldo de ${r.saldo.toFixed(2)} (na moeda da conta), Application “${r.app}”${r.temMessages ? '' : ' (atenção: ative a capacidade Messages nela)'}. Chave privada conferida.${semAgente ? ' Falta só o Agent ID do RCS, que a Vonage passa depois de aprovar o remetente.' : ''}`; }
+    else { const extra = semAgente ? ` Aguardando o Agent ID do RCS, que a Vonage passa depois de aprovar o remetente.${cfg.smsFrom ? ' Enquanto isso, esta rota envia por SMS.' : ' Enquanto isso, para enviar por SMS, preencha o “Remetente do SMS de reserva”.'}` : ''; const r = await testarVonage(cfg); ok = true; aviso = semAgente; msg = `Conexão OK com a Vonage: saldo de ${r.saldo.toFixed(2)} (na moeda da conta), Application “${r.app}”${r.temMessages ? '' : ' (atenção: ative a capacidade Messages nela)'}. Chave privada conferida.${extra}`; }
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     msg = /401|unauthor|invalid credentials/i.test(m) ? 'A Vonage não aceitou a API Key com esse API Secret. Copie os dois de novo em API Settings.' : /404/.test(m) ? 'A Vonage não achou essa Application nesta conta. Confira o Application ID.' : /pkcs8|key|asn1|decode/i.test(m) ? 'A chave privada não pôde ser lida. Cole o conteúdo inteiro do arquivo private.key, com as linhas BEGIN e END.' : `A Vonage recusou: ${m}`;
   }
   const [row] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, 'vonage-rcs'))).limit(1);
   // o resultado fica guardado e aparece dentro do próprio quadro (o aviso do topo da página passa despercebido)
-  if (row) await db.update(schema.connections).set({ lastError: ok ? null : msg, config: { ...row.config, ultimoTeste: { ok, msg, em: new Date().toISOString() } } }).where(eq(schema.connections.id, row.id));
-  await flash(`${ok ? '✓' : '✕'} ${msg}`);
+  if (row) await db.update(schema.connections).set({ lastError: ok ? null : msg, config: { ...row.config, ultimoTeste: { ok, aviso, msg, em: new Date().toISOString() } } }).where(eq(schema.connections.id, row.id));
+  await flash(`${aviso ? '⚠' : ok ? '✓' : '✕'} ${msg}`);
   revalidatePath('/integracoes');
 }
 

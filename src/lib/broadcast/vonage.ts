@@ -70,7 +70,9 @@ export async function carregarVonage(orgId: string, { paraTeste = false } = {}):
   if (!c) return null;
   const cfg = (c.config ?? {}) as Record<string, unknown>, seg = lerSegredo(c.secret);
   // no teste de conexão valem a rota desligada e o agente RCS ainda não aprovado; para enviar, não
-  if (problemasVonage(cfg, seg, paraTeste || c.enabled).filter((p) => !(paraTeste && /agente RCS/.test(p))).length) return null;
+  // sem o agente RCS (ainda em aprovação), a rota funciona só por SMS, se houver remetente de SMS
+  const soSms = !!String(cfg.smsFrom ?? '').trim();
+  if (problemasVonage(cfg, seg, paraTeste || c.enabled).filter((p) => !((paraTeste || soSms) && /agente RCS/.test(p))).length) return null;
   return {
     applicationId: String(cfg.applicationId), apiKey: String(cfg.apiKey).trim(), apiSecret: seg.apiSecret!, privateKey: seg.privateKey!,
     agentId: String(cfg.agentId ?? '').trim(), smsFrom: String(cfg.smsFrom ?? '').replace(/^\+/, '').trim() || undefined,
@@ -123,6 +125,11 @@ export function montarVonage(p: Passo, ct: Contato, vendedor: string, appUrl: st
 /** Um envio: card RCS e, se o aparelho não tiver RCS ou a mensagem falhar, SMS (failover). Sem retry automático. */
 export async function enviarVonage(c: VonageCfg, p: { to: string; msg: ReturnType<typeof montarVonage>; webhookUrl: string; ref: string }) {
   const to = p.to.replace(/^\+/, '');
+  const url = `https://${c.regiao === 'api-eu' || c.regiao === 'api-us' || c.regiao === 'api-ap' ? c.regiao : 'api'}.nexmo.com/v1/messages`;
+  if (!c.agentId) {
+    if (!c.smsFrom) throw new VonageErro(400, 'Sem Agent ID do RCS e sem remetente de SMS.');
+    return chamar<{ message_uuid: string; workflow_id?: string }>(url, `Bearer ${await jwt(c)}`, { json: { to, from: c.smsFrom, channel: 'sms', message_type: 'text', text: p.msg.sms, client_ref: p.ref.slice(0, 100), webhook_url: p.webhookUrl } });
+  }
   const card = { title: p.msg.titulo, text: p.msg.texto, ...(p.msg.media ? { media_url: p.msg.media, media_height: 'MEDIUM', media_force_refresh: false } : {}), ...(p.msg.sugestoes.length ? { suggestions: p.msg.sugestoes } : {}) };
   const corpo = {
     to, from: c.agentId, channel: 'rcs', message_type: p.msg.media ? 'card' : 'text', ...(p.msg.media ? { card } : { text: `${p.msg.titulo}\n\n${p.msg.texto}`, ...(p.msg.sugestoes.length ? { suggestions: p.msg.sugestoes } : {}) }),
@@ -135,6 +142,7 @@ export async function enviarVonage(c: VonageCfg, p: { to: string; msg: ReturnTyp
 /** Texto simples (confirmação de PARE/VOLTAR), por RCS com SMS de reserva. */
 export async function enviarTextoVonage(c: VonageCfg, to: string, texto: string) {
   const n = to.replace(/^\+/, '');
+  if (!c.agentId && c.smsFrom) return chamar<{ message_uuid: string }>(`https://api.nexmo.com/v1/messages`, `Bearer ${await jwt(c)}`, { json: { to: n, from: c.smsFrom, channel: 'sms', message_type: 'text', text: texto } });
   return chamar<{ message_uuid: string }>(`https://api.nexmo.com/v1/messages`, `Bearer ${await jwt(c)}`, {
     json: { to: n, from: c.agentId, channel: 'rcs', message_type: 'text', text: texto, ...(c.smsFrom ? { failover: [{ to: n, from: c.smsFrom, channel: 'sms', message_type: 'text', text: texto }] } : {}) },
   });

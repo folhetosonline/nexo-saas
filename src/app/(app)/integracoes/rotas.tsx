@@ -14,8 +14,9 @@ const hora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-di
 
 /** Resultado do último Salvar / Salvar e testar, dentro do próprio quadro. */
 function Resultado({ c }: { c: Conn }) {
-  const t = c?.config?.ultimoTeste as { ok: boolean; msg: string; em: string } | undefined, salvo = c?.config?.salvoEm as string | undefined;
-  if (t && (!salvo || t.em >= salvo)) return <div role="status" className={t.ok ? 'ok' : 'rD'} style={{ margin: '8px 0', padding: 10, borderRadius: 8, border: `2px solid ${t.ok ? '#1E7A4C' : '#C0392B'}`, fontWeight: 600 }}>{t.ok ? '✓' : '✕'} Teste de {hora(t.em)}: {t.msg}</div>;
+  const t = c?.config?.ultimoTeste as { ok: boolean; aviso?: boolean; msg: string; em: string } | undefined, salvo = c?.config?.salvoEm as string | undefined;
+  if (t && (!salvo || t.em >= salvo)) { const cor = t.aviso ? '#B7791F' : t.ok ? '#1E7A4C' : '#C0392B';
+    return <div role="status" className={t.aviso ? 'rC' : t.ok ? 'ok' : 'rD'} style={{ margin: '8px 0', padding: 10, borderRadius: 8, border: `2px solid ${cor}`, fontWeight: 600 }}>{t.aviso ? '✓ Conectado, aguardando o agente RCS.' : t.ok ? '✓' : '✕'} Teste de {hora(t.em)}: {t.msg}</div>; }
   if (salvo) return <div role="status" className="ok" style={{ margin: '8px 0', padding: 10, borderRadius: 8, border: '2px solid #1E7A4C', fontWeight: 600 }}>✓ Dados salvos às {hora(salvo)}. Agora clique em “Salvar e testar conexão”.</div>;
   return null;
 }
