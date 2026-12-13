@@ -4,7 +4,7 @@ import { db, schema } from '@/db';
 import { safeEqual } from '@/lib/crypto';
 import { PALAVRAS_SAIR, PALAVRAS_VOLTAR } from '@/lib/broadcast/envio';
 import { e164 } from '@/lib/broadcast/twilio';
-import { CONECTOR_WA, assinaturaMetaValida, carregarWa, enviarTextoWa } from '@/lib/broadcast/whatsapp';
+import { CONECTOR_WA, assinaturaMetaValida, carregarWa, enviarTextoWa, explicarErroWa } from '@/lib/broadcast/whatsapp';
 import { registrarResposta } from '@/lib/broadcast/rotas-estado';
 import { chaveRetorno } from '@/lib/broadcast/retorno';
 
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   for (const v of mudancas.filter((c) => !c.field || c.field === 'messages').map((c) => c.value ?? {})) {
     for (const st of v.statuses ?? []) {
       const err = st.errors?.[0];
-      await db.update(schema.broadcastMessages).set({ status: st.status, updatedAt: new Date(), ...(err ? { errorCode: String(err.code), error: `Meta ${err.code}: ${err.message ?? err.title ?? ''}`.slice(0, 500) } : {}) })
+      await db.update(schema.broadcastMessages).set({ status: st.status, updatedAt: new Date(), ...(err ? { errorCode: String(err.code), error: explicarErroWa(err.code, err.message ?? err.title ?? '').slice(0, 500) } : {}) })
         .where(and(eq(schema.broadcastMessages.orgId, org), eq(schema.broadcastMessages.providerSid, st.id)));
     }
     for (const m of v.messages ?? []) {

@@ -110,7 +110,7 @@ export function EnvioWhatsapp({ passo, alvo, vendedor, podeEnviar }: { passo: Pa
       {st && st.ultimos.length > 0 && (<>
         <div className="row" style={{ justifyContent: 'space-between', marginTop: 10 }}><b style={{ fontSize: 13 }}>Últimos envios</b><button className="sm" onClick={carregar}>Atualizar</button></div>
         <table style={{ marginTop: 4 }}><tbody>{st.ultimos.map((m) => { const [rot, cls] = ST[m.status] ?? [m.status, 'neutro']; return (
-          <tr key={m.id}><td className="n">{hora(m.quando)}</td><td>{m.para}{m.teste ? ' · teste' : ''}</td><td>{m.template ?? '—'}</td><td className={cls}>{rot}{m.erro ? ` · ${m.erro.slice(0, 80)}` : ''}</td></tr>); })}</tbody></table>
+          <tr key={m.id}><td className="n">{hora(m.quando)}</td><td>{m.para}{m.teste ? ' · teste' : ''}</td><td>{m.template ?? '—'}</td><td className={cls}>{rot}{m.erro ? ` · ${m.erro}` : ''}</td></tr>); })}</tbody></table>
       </>)}
     </div>
   );

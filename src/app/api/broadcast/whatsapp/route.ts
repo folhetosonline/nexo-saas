@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       await db.update(schema.broadcastMessages).set({ status: 'erro', error: msg.slice(0, 500), errorCode: e instanceof WaErro && e.code ? String(e.code) : null, updatedAt: new Date() }).where(eq(schema.broadcastMessages.id, m.id));
-      resultado.push({ para: mascarar(a.to), status: 'erro', erro: msg.slice(0, 200) });
+      resultado.push({ para: mascarar(a.to), status: 'erro', erro: msg.slice(0, 400) });
     }
   }
   await db.update(schema.connections).set({ lastRunAt: new Date() }).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, CONECTOR_WA)));

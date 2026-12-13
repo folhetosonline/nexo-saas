@@ -51,6 +51,22 @@ export async function carregarWa(orgId: string, { mesmoDesligada = false } = {})
   };
 }
 
+/** Erros mais comuns da Meta, explicados com o passo para resolver. */
+const ERROS_WA: Record<number, string> = {
+  131030: 'Este número ainda não está na lista de teste da Meta. No app da Meta, em WhatsApp › Configuração da API, no campo “Para”, clique em “Gerenciar lista de números de telefone”, adicione o número e confirme com o código que chega no WhatsApp.',
+  190: 'O token da Meta venceu (o temporário dura 24 horas). Gere outro em WhatsApp › Configuração da API, cole no quadro do WhatsApp em Integrações e salve.',
+  132001: 'Esse template não existe na conta com esse idioma. Escolha outro template na lista.',
+  132000: 'Faltou preencher alguma variável do template.',
+  131026: 'A mensagem não chegou: o número não tem WhatsApp ou não aceita mensagens de empresa.',
+  133010: 'O número de envio ainda não está registrado na Meta.',
+  131042: 'A Meta recusou por pagamento: cadastre um cartão na conta do WhatsApp Business (Gerenciador do WhatsApp › Faturamento).',
+  131049: 'A Meta segurou esta mensagem de marketing para não saturar a pessoa. Tente outro dia ou use um template de utilidade.',
+  131047: 'Passou a janela de 24 horas: fora dela só sai template aprovado.',
+  131056: 'Muitas mensagens seguidas para o mesmo número. Espere um pouco e tente de novo.',
+  100: 'A Meta não aceitou os dados do envio. Confira o Phone Number ID no quadro do WhatsApp.',
+};
+export const explicarErroWa = (code: number | null | undefined, msg: string) => (code != null && ERROS_WA[code] ? `${ERROS_WA[code]} (Meta ${code})` : code != null ? `Meta ${code}: ${msg}` : msg);
+
 export class WaErro extends Error { constructor(public status: number, public code: number | null, msg: string) { super(msg); } }
 async function graph<T>(c: WaCfg, path: string, json?: unknown): Promise<T> {
   const res = await fetch(`${GRAPH}/${path}`, {
@@ -58,7 +74,7 @@ async function graph<T>(c: WaCfg, path: string, json?: unknown): Promise<T> {
     body: json ? JSON.stringify(json) : undefined, signal: AbortSignal.timeout(20000),
   });
   const body = await res.json().catch(() => ({})) as T & { error?: { message?: string; code?: number; error_user_msg?: string } };
-  if (!res.ok || body.error) throw new WaErro(res.status, body.error?.code ?? null, body.error?.error_user_msg ?? body.error?.message ?? `HTTP ${res.status}`);
+  if (!res.ok || body.error) { const code = body.error?.code ?? null; throw new WaErro(res.status, code, explicarErroWa(code, body.error?.error_user_msg ?? body.error?.message ?? `HTTP ${res.status}`)); }
   return body;
 }
 
