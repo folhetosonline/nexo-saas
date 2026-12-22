@@ -31,7 +31,7 @@ export default async function Listening({ searchParams }: { searchParams: Promis
             {g.title && <b>{g.title}</b>}<p>{g.body.slice(0, 600)}</p>
             <div className="row">
               {g.url && <a className="btn sm" href={g.url} target="_blank" rel="noreferrer">Fonte</a>}
-              <form action={reviewSignal} className="row"><input type="hidden" name="id" value={g.id} />{['positivo', 'negativo', 'neutro'].map((k) => <button key={k} className={`sm ${k}`} name="sentiment" value={k} aria-pressed={g.reviewed && g.sentiment === k}>{k}</button>)}</form>
+              <form action={reviewSignal} className="row"><input type="hidden" name="sinal" value={g.id} />{['positivo', 'negativo', 'neutro'].map((k) => <button key={k} className={`sm ${k}`} name="sentiment" value={k} aria-pressed={g.reviewed && g.sentiment === k}>{k}</button>)}</form>
               {g.accountId ? <Link className="btn sm" href={`/contatos/${g.accountId}`}>Ver conta</Link> :
                 <details><summary className="btn sm pri">Converter em conta</summary><form action={convertSignal} className="grid" style={{ marginTop: 8 }}><input type="hidden" name="id" value={g.id} />
                   <input name="name" placeholder="Nome da empresa/produtor" aria-label="Nome" /><input name="cnpj" placeholder="CNPJ (opcional)" aria-label="CNPJ" /><select name="type" aria-label="Tipo">{MODULOS[modulo].tipos.map((t) => <option key={t} value={t}>{CATEGORIAS_CONTA[t].nome}</option>)}</select><button className="sm pri">Criar conta e oportunidade</button></form></details>}

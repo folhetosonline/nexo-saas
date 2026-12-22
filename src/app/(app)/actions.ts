@@ -39,9 +39,10 @@ export async function addAccount(f: FormData) {
   redirect(`/contatos/${acc.id}`);
 }
 
+/** Em formulário com botões que levam valor, o campo escondido não pode se chamar "id": o React perde o name/value do botão clicado. */
 export async function setStage(f: FormData) {
   const s = await requireSession();
-  await moveStage(s.org, str(f, 'id'), str(f, 'stage') as (typeof schema.stageEnum.enumValues)[number], s.uid);
+  await moveStage(s.org, str(f, 'opp'), str(f, 'stage') as (typeof schema.stageEnum.enumValues)[number], s.uid);
   revalidatePath('/pipeline'); revalidatePath(`/contatos/${str(f, 'account')}`);
 }
 
@@ -131,7 +132,7 @@ export async function removeTopic(f: FormData) {
 }
 export async function reviewSignal(f: FormData) {
   const s = await requireSession();
-  await db.update(schema.signals).set({ sentiment: str(f, 'sentiment') as 'positivo', reviewed: true }).where(and(eq(schema.signals.id, str(f, 'id')), eq(schema.signals.orgId, s.org)));
+  await db.update(schema.signals).set({ sentiment: str(f, 'sentiment') as 'positivo', reviewed: true }).where(and(eq(schema.signals.id, str(f, 'sinal')), eq(schema.signals.orgId, s.org)));
   revalidatePath('/listening');
 }
 export async function convertSignal(f: FormData) {

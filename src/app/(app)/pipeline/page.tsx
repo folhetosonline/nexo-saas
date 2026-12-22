@@ -25,7 +25,7 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
               <Link href={`/contatos/${r.account.id}`}>{r.account.name}</Link><br />
               <span className="muted">{agro ? PRODUTOS[r.opp!.product] ?? r.opp!.product : r.account.setor ?? CATEGORIAS_CONTA[r.account.type].nome} · {r.muni?.name ?? r.account.uf ?? '—'}</span>
               <div className="row" style={{ justifyContent: 'space-between', marginTop: 6 }}>{r.score != null ? <Score s={r.score} /> : <span />}<b>{brl(r.opp!.value)}</b></div>
-              <form action={setStage} className="row" style={{ marginTop: 6 }}><input type="hidden" name="id" value={r.opp!.id} /><input type="hidden" name="account" value={r.account.id} />
+              <form action={setStage} className="row" style={{ marginTop: 6 }}><input type="hidden" name="opp" value={r.opp!.id} /><input type="hidden" name="account" value={r.account.id} />
                 {si > 0 && <button className="sm" name="stage" value={STAGES[si - 1][0]} aria-label="Voltar etapa">‹ {STAGES[si - 1][1]}</button>}
                 {si < 4 && <button className="sm" name="stage" value={STAGES[si + 1][0]} aria-label="Avançar etapa">{STAGES[si + 1][1]} ›</button>}
               </form></div>)}
