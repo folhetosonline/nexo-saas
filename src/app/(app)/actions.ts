@@ -9,6 +9,7 @@ import { requireSession } from '@/lib/auth';
 import { ehTipo, type TipoConta } from '@/lib/modulos';
 import { moduloAtual } from '@/lib/modulo-atual';
 import { CONSELHO_DA_PROFISSAO, PROFISSOES, TIPOS_ESTABELECIMENTO, especialidadesDe, registroDe } from '@/lib/contatos/saude';
+import { baseMudou } from '@/lib/contatos/cache';
 import { createAccount, moveStage } from '@/lib/services';
 import { encrypt, sha256, token } from '@/lib/crypto';
 import { runListening, refreshMunicipality } from '@/lib/jobs';
@@ -74,6 +75,7 @@ export async function classifyAccount(f: FormData) {
   const s = await requireSession(['admin', 'sdr', 'analista']);
   await db.update(schema.accounts).set({ type: tipoDe(f), setor: str(f, 'setor') || null, uf: str(f, 'uf').toUpperCase().slice(0, 2) || null, optOut: f.get('optOut') === 'on', updatedAt: new Date() })
     .where(and(eq(schema.accounts.id, str(f, 'id')), eq(schema.accounts.orgId, s.org)));
+  baseMudou(s.org);
   revalidatePath(`/contatos/${str(f, 'id')}`);
 }
 

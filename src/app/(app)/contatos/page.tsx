@@ -100,13 +100,14 @@ async function TabelaPessoas({ org, f, pg }: { org: string; f: Filtros; pg: numb
   return (
     <table><thead><tr><th>Nome</th><th>Empresa</th><th>Categoria e setor</th><th>Local</th><th>Contato</th></tr></thead><tbody>
       {rows.map((c) => <tr key={c.id}>
-        <td><b>{c.nome}</b>{c.exemplo && !c.nome.includes('(exemplo)') && <span className="pill" style={{ marginLeft: 6 }}>exemplo</span>}<br /><span className="muted">{c.cargo ?? c.profissao ?? 'Cargo não informado'}</span>{c.profissao && <><br /><span className="note">{[c.cargo && c.profissao, ...(c.especialidades ?? []).slice(0, 3), c.registro && `${c.conselho} ${c.registro}`].filter(Boolean).join(' · ')}</span></>}</td>
+        <td><b>{c.nome}</b>{c.exemplo && !c.nome.includes('(exemplo)') && <span className="pill" style={{ marginLeft: 6 }}>exemplo</span>}<br /><span className="muted">{c.cargo ?? c.profissao ?? 'Cargo não informado'}</span>{c.profissao && <><br /><span className="note">{[c.cargo && c.cargo !== c.profissao && c.profissao, ...(c.especialidades ?? []).slice(0, 3), c.registro && `${c.conselho} ${c.registro}`].filter(Boolean).join(' · ')}</span></>}</td>
         <td><Link href={`/contatos/${c.contaId}`}>{c.empresa}</Link></td>
         <td>{CATEGORIAS_CONTA[c.tipo].nome}<br /><span className="muted">{c.setor ?? 'Setor não classificado'}</span></td>
         <td>{[c.municipio, c.uf].filter(Boolean).join('/') || '—'}</td>
         <td className="ct">{c.optOut ? <span className="rD">Pediu para não ser contatado</span> : <>
           {c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}{c.telefone && <a href={`tel:${c.telefone.replace(/[^\d+]/g, '')}`}>{c.telefone}</a>}{c.linkedin && <a href={c.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>}
-          {!c.email && !c.telefone && !c.linkedin && <span className="muted">Sem dados de contato</span>}</>}<span className="note">{c.fonte}</span></td></tr>)}
+          {!c.email && !c.telefone && (c.telefoneEmpresa || c.emailEmpresa) && <><span className="note">Do local de atendimento:</span>{c.telefoneEmpresa && <a href={`tel:${c.telefoneEmpresa.replace(/[^\d+]/g, '')}`}>{c.telefoneEmpresa}</a>}{c.emailEmpresa && <a href={`mailto:${c.emailEmpresa}`}>{c.emailEmpresa}</a>}</>}
+          {!c.email && !c.telefone && !c.linkedin && !c.telefoneEmpresa && !c.emailEmpresa && <span className="muted">Sem dados de contato</span>}</>}<span className="note">{c.fonte}</span></td></tr>)}
     </tbody></table>
   );
 }

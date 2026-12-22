@@ -93,6 +93,11 @@ export const accounts = pgTable('accounts', {
   /** NEXO HCP: cadastro no CNES e grupo do tipo de unidade (src/lib/contatos/saude.ts). */
   cnes: text(),
   tipoEstabelecimento: text(),
+  /** Dados do estabelecimento. No CNES, telefone e e-mail são do local de atendimento, não do profissional: por isso ficam aqui e não em contacts. */
+  razaoSocial: text(),
+  telefone: text(),
+  email: text(),
+  endereco: text(),
   culture: text(),
   areaHa: integer(),
   carStatus: text(), // ativo | pendente | cancelado | desconhecido
@@ -104,7 +109,8 @@ export const accounts = pgTable('accounts', {
   optOut: boolean().notNull().default(false),
   createdAt: ts(),
   updatedAt: ts(),
-}, (t) => [index('acc_org').on(t.orgId), uniqueIndex('acc_org_cnpj').on(t.orgId, t.cnpj), index('acc_org_type').on(t.orgId, t.type), index('acc_org_nome').on(t.orgId, sql`lower(${t.name})`),
+}, (t) => [uniqueIndex('acc_org_cnpj').on(t.orgId, t.cnpj).where(sql`${t.cnes} is null`), // unidades do CNES da mesma rede dividem o CNPJ
+  index('acc_org_type').on(t.orgId, t.type), index('acc_org_nome').on(t.orgId, sql`lower(${t.name})`),
   index('acc_org_cnes').on(t.orgId, t.cnes).where(sql`${t.cnes} is not null`), index('acc_org_estab').on(t.orgId, t.tipoEstabelecimento).where(sql`${t.tipoEstabelecimento} is not null`)]);
 
 export const contacts = pgTable('contacts', {
@@ -123,6 +129,7 @@ export const contacts = pgTable('contacts', {
   registro: text(), // número-UF
   uf: text(), // onde a pessoa atende; vazio, vale o da empresa
   cidade: text(),
+  outrosCnes: text().array(), // outros locais de atendimento, além da conta vinculada
   /** Id na origem (planilha, CRM): reimportar o mesmo arquivo atualiza em vez de duplicar. */
   externalId: text(),
   whatsappOptIn: boolean().notNull().default(false),
@@ -132,7 +139,7 @@ export const contacts = pgTable('contacts', {
   smsOptInSource: text(),
   source: text().notNull(),
   createdAt: ts(),
-}, (t) => [index('ct_org').on(t.orgId), index('ct_acc').on(t.accountId), uniqueIndex('ct_org_ext').on(t.orgId, t.externalId),
+}, (t) => [index('ct_org_nome').on(t.orgId, sql`lower(${t.name})`, t.id), index('ct_acc').on(t.accountId), uniqueIndex('ct_org_ext').on(t.orgId, t.externalId),
   index('ct_org_prof').on(t.orgId, t.profissao).where(sql`${t.profissao} is not null`), index('ct_esp').using('gin', t.especialidades)]);
 
 export const opportunities = pgTable('opportunities', {

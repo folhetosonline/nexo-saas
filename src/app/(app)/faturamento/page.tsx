@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
 import { DEFAULT_WEIGHTS, producerScore, regionalScore } from '@/lib/engines/score';
 import { DEMO_MUNIS } from '@/lib/demo-data';
+import { MODULOS } from '@/lib/modulos';
 import { CATEGORIAS, creditoProdutor, type CategoriaId } from '@/lib/engines/credito';
 import { carteiraProducers, type Contrato } from '@/lib/demo-carteira';
 import { Bar, brl, Head, Score } from '@/components/ui';
@@ -20,7 +21,7 @@ export default async function Faturamento() {
     .leftJoin(schema.municipalities, eq(schema.municipalities.ibge, schema.accounts.ibge))
     .leftJoin(schema.opportunities, eq(schema.opportunities.accountId, schema.accounts.id))
     .leftJoin(schema.users, eq(schema.users.id, schema.opportunities.ownerId))
-    .where(eq(schema.accounts.orgId, s.org));
+    .where(and(eq(schema.accounts.orgId, s.org), inArray(schema.accounts.type, [...MODULOS.agro.tipos])));
 
   const contratos = rows.flatMap(({ a, m }) => (((a.enrichment as { historico?: Contrato[] } | null)?.historico) ?? []).map((c) => ({ ...c, conta: a, uf: m?.uf ?? '—', muni: m?.name ?? '—' })));
   const total = contratos.reduce((x, c) => x + c.valor, 0), receita = contratos.reduce((x, c) => x + c.receitaAdm, 0);
