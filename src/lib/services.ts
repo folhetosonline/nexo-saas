@@ -1,11 +1,13 @@
 import 'server-only';
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { fetchCnpj } from './connectors/brasilapi';
 import { emit } from './webhooks/outbound';
 import { DEFAULT_WEIGHTS, producerScore, regionalScore, type Dim } from './engines/score';
 import { icpFit } from './engines/icp';
-import { CNAE_AGRO } from './engines/icp';
+import { CNAE_AGRO, temIcp } from './engines/icp';
+import { CATEGORIAS_CONTA, MODULOS, produtoDoTipo, type ModuloId, type TipoConta } from './modulos';
+import { setorPorCnae } from './contatos/classificar';
 
 export async function getWeights(orgId: string) {
   const [w] = await db.select().from(schema.scoreWeights).where(eq(schema.scoreWeights.orgId, orgId));
@@ -28,7 +30,7 @@ export async function indexMap(ibges?: number[]) {
 }
 
 export type AccountInput = {
-  type: 'produtor' | 'instituicao'; name: string; cnpj?: string; ibge?: number; culture?: string; areaHa?: number;
+  type: TipoConta; setor?: string; uf?: string; name: string; cnpj?: string; ibge?: number; culture?: string; areaHa?: number;
   carStatus?: string; ruralPortfolioMi?: number; source: string; isSample?: boolean;
   contact?: { name: string; role?: string; email?: string; phone?: string; whatsappOptIn?: boolean; smsOptIn?: boolean };
   note?: string;
@@ -37,13 +39,14 @@ export type AccountInput = {
 /** Cria conta + oportunidade em "pesquisa", tenta enriquecer pelo CNPJ e dispara webhooks. */
 export async function createAccount(orgId: string, a: AccountInput, userId?: string) {
   const cnpj = a.cnpj?.replace(/\D/g, '') || null;
-  let enrichment: unknown = null, name = a.name, ibge = a.ibge ?? null, cnae: string | null = null;
+  let enrichment: unknown = null, name = a.name, ibge = a.ibge ?? null, cnae: string | null = null, uf = a.uf ?? null;
   if (cnpj) {
     try {
       const info = await fetchCnpj(cnpj);
       enrichment = { receita: info };
       name = a.name || info.nome_fantasia || info.razao_social;
       ibge = ibge ?? info.codigo_municipio_ibge ?? null;
+      uf = uf ?? info.uf ?? null;
       cnae = String(info.cnae_fiscal).padStart(7, '0');
       if (ibge) await ensureMunicipality(ibge, info.municipio, info.uf);
     } catch (e) {
@@ -51,12 +54,13 @@ export async function createAccount(orgId: string, a: AccountInput, userId?: str
     }
   }
   const [acc] = await db.insert(schema.accounts).values({
-    orgId, type: a.type, name, cnpj, cnae, ibge, culture: a.culture ?? (cnae && CNAE_AGRO.some((c) => cnae!.startsWith(c)) ? 'Soja/milho' : null),
+    orgId, type: a.type, name, cnpj, cnae, ibge, setor: a.setor ?? setorPorCnae(cnae) ?? CATEGORIAS_CONTA[a.type].setor, uf,
+    culture: a.culture ?? (a.type === 'produtor' && cnae && CNAE_AGRO.some((c) => cnae!.startsWith(c)) ? 'Soja/milho' : null),
     areaHa: a.areaHa, carStatus: a.carStatus ?? 'desconhecido', ruralPortfolioMi: a.ruralPortfolioMi, enrichment, source: a.source, isSample: a.isSample ?? false,
   }).onConflictDoUpdate({ target: [schema.accounts.orgId, schema.accounts.cnpj], set: { updatedAt: new Date() } }).returning();
   if (a.contact) await db.insert(schema.contacts).values({ orgId, accountId: acc.id, ...a.contact, whatsappOptIn: a.contact.whatsappOptIn ?? false, smsOptIn: a.contact.smsOptIn ?? false, ...(a.contact.smsOptIn ? { smsOptInAt: new Date(), smsOptInSource: a.source } : {}), source: a.source });
   const [opp] = await db.insert(schema.opportunities).values({
-    orgId, accountId: acc.id, ownerId: userId, product: a.type === 'produtor' ? 'consorcio' : 'agro-sense',
+    orgId, accountId: acc.id, ownerId: userId, product: produtoDoTipo(a.type),
     nextStepAt: new Date(Date.now() + 864e5), nextStep: 'Primeiro contato (D0)',
   }).returning();
   if (a.note) await db.insert(schema.activities).values({ orgId, accountId: acc.id, opportunityId: opp.id, userId, kind: 'nota', body: a.note });
@@ -77,34 +81,38 @@ export async function moveStage(orgId: string, oppId: string, stage: (typeof sch
   return after;
 }
 
-/** Lista contas com score e ICP fit calculados. */
-export async function accountsWithScores(orgId: string) {
+/** Lista contas com score e ICP fit calculados. Score e fit só existem para produtor e instituição. */
+export async function accountsWithScores(orgId: string, f: { tipos?: readonly TipoConta[]; comOportunidade?: boolean } = {}) {
   const rows = await db.select({ a: schema.accounts, m: schema.municipalities, o: schema.opportunities })
     .from(schema.accounts)
     .leftJoin(schema.municipalities, eq(schema.accounts.ibge, schema.municipalities.ibge))
     .leftJoin(schema.opportunities, eq(schema.opportunities.accountId, schema.accounts.id))
-    .where(eq(schema.accounts.orgId, orgId)).orderBy(desc(schema.accounts.createdAt));
+    .where(and(eq(schema.accounts.orgId, orgId), f.tipos && inArray(schema.accounts.type, [...f.tipos]), f.comOportunidade ? isNotNull(schema.opportunities.id) : undefined)).orderBy(desc(schema.accounts.createdAt));
   const w = await getWeights(orgId);
   const idx = await indexMap([...new Set(rows.map((r) => r.a.ibge).filter((x): x is number => !!x))]);
   return rows.map(({ a, m, o }) => {
     const reg = a.ibge ? regionalScore(idx.get(a.ibge) ?? {}, w) : null;
-    const score = producerScore(reg, a.own, a.carStatus);
-    return { account: a, muni: m, opp: o, regional: reg, score, fit: icpFit({ ...a, uf: m?.uf }, reg) };
+    const icp = temIcp(a) ? a : null;
+    return { account: a, muni: m, opp: o, regional: reg, score: icp ? producerScore(reg, a.own, a.carStatus) : null, fit: icp ? icpFit({ ...icp, uf: m?.uf ?? a.uf }, reg) : null };
   });
 }
 
-export async function overview(orgId: string, days = 30) {
+/** Números da visão geral, só com as contas e os sinais do módulo. */
+export async function overview(orgId: string, modulo: ModuloId, days = 30) {
+  const tipos = [...MODULOS[modulo].tipos];
   const since = new Date(Date.now() - days * 864e5);
   const [sig] = await db.select({ n: sql<number>`count(*)::int`, c: sql<number>`coalesce(sum(${schema.signals.comments}),0)::int` })
-    .from(schema.signals).where(and(eq(schema.signals.orgId, orgId), gte(schema.signals.publishedAt, since)));
+    .from(schema.signals).where(and(eq(schema.signals.orgId, orgId), eq(schema.signals.modulo, modulo), gte(schema.signals.publishedAt, since)));
   const sent = await db.select({ s: schema.signals.sentiment, n: sql<number>`count(*)::int` }).from(schema.signals)
-    .where(and(eq(schema.signals.orgId, orgId), gte(schema.signals.publishedAt, since))).groupBy(schema.signals.sentiment);
+    .where(and(eq(schema.signals.orgId, orgId), eq(schema.signals.modulo, modulo), gte(schema.signals.publishedAt, since))).groupBy(schema.signals.sentiment);
   const funnel = await db.select({ s: schema.opportunities.stage, n: sql<number>`count(*)::int`, v: sql<number>`coalesce(sum(${schema.opportunities.value}),0)::float` })
-    .from(schema.opportunities).where(eq(schema.opportunities.orgId, orgId)).groupBy(schema.opportunities.stage);
+    .from(schema.opportunities).innerJoin(schema.accounts, eq(schema.accounts.id, schema.opportunities.accountId)).where(and(eq(schema.opportunities.orgId, orgId), inArray(schema.accounts.type, tipos))).groupBy(schema.opportunities.stage);
   const daily = await db.select({ d: sql<string>`to_char(date_trunc('day', ${schema.signals.publishedAt} at time zone 'America/Sao_Paulo'),'YYYY-MM-DD')`, n: sql<number>`count(*)::int`, c: sql<number>`coalesce(sum(${schema.signals.comments}),0)::int` })
-    .from(schema.signals).where(and(eq(schema.signals.orgId, orgId), gte(schema.signals.publishedAt, since))).groupBy(sql`1`).orderBy(sql`1`);
-  const top = await db.select().from(schema.signals).where(and(eq(schema.signals.orgId, orgId), gte(schema.signals.publishedAt, since))).orderBy(desc(schema.signals.comments)).limit(5);
-  const [acc] = await db.select({ n: sql<number>`count(*)::int`, i: sql<number>`count(*) filter (where ${schema.accounts.type}='instituicao')::int` }).from(schema.accounts).where(eq(schema.accounts.orgId, orgId));
+    .from(schema.signals).where(and(eq(schema.signals.orgId, orgId), eq(schema.signals.modulo, modulo), gte(schema.signals.publishedAt, since))).groupBy(sql`1`).orderBy(sql`1`);
+  const top = await db.select().from(schema.signals).where(and(eq(schema.signals.orgId, orgId), eq(schema.signals.modulo, modulo), gte(schema.signals.publishedAt, since))).orderBy(desc(schema.signals.comments)).limit(5);
+  const porTipo = await db.select({ t: schema.accounts.type, n: sql<number>`count(distinct ${schema.accounts.id})::int`, c: sql<number>`count(${schema.contacts.id})::int` })
+    .from(schema.accounts).leftJoin(schema.contacts, eq(schema.contacts.accountId, schema.accounts.id))
+    .where(and(eq(schema.accounts.orgId, orgId), inArray(schema.accounts.type, tipos))).groupBy(schema.accounts.type);
   const runs = await db.select().from(schema.connections).where(eq(schema.connections.orgId, orgId));
-  return { signals: sig, sentiment: sent, funnel, daily, top, accounts: acc, connections: runs };
+  return { signals: sig, sentiment: sent, funnel, daily, top, porTipo, connections: runs };
 }

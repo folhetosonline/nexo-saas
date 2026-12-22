@@ -30,13 +30,13 @@ if (demo) {
   if (!org) { console.log('Crie o workspace pelo /login antes de rodar --demo'); process.exit(0); }
 
   for (const { name, ibge, culture, areaHa, carStatus, stage, own, note, value, geo } of demoProducers()) {
-    const [a] = await db.insert(schema.accounts).values({ orgId: org.id, type: 'produtor', name, ibge, culture, areaHa, carStatus, own, enrichment: geo ? { geo } : null, source: 'Exemplo de demonstração', isSample: true }).returning();
+    const [a] = await db.insert(schema.accounts).values({ orgId: org.id, type: 'produtor', setor: 'Produção rural', name, ibge, culture, areaHa, carStatus, own, enrichment: geo ? { geo } : null, source: 'Exemplo de demonstração', isSample: true }).returning();
     const [o] = await db.insert(schema.opportunities).values({ orgId: org.id, accountId: a.id, product: 'consorcio', stage: stage as 'pesquisa', value, nextStep: 'Primeiro contato (D0)', nextStepAt: new Date(Date.now() + Math.round(Math.random() * 6 - 2) * 864e5) }).returning();
     await db.insert(schema.activities).values({ orgId: org.id, accountId: a.id, opportunityId: o.id, kind: 'nota', body: note });
   }
   const I = DEMO_INSTITUTIONS;
   for (const [name, ibge, ruralPortfolioMi, stage, value] of I) {
-    const [a] = await db.insert(schema.accounts).values({ orgId: org.id, type: 'instituicao', name, ibge, ruralPortfolioMi, source: 'Exemplo de demonstração', isSample: true }).returning();
+    const [a] = await db.insert(schema.accounts).values({ orgId: org.id, type: 'instituicao', setor: 'Finanças e seguros', name, ibge, ruralPortfolioMi, source: 'Exemplo de demonstração', isSample: true }).returning();
     await db.insert(schema.opportunities).values({ orgId: org.id, accountId: a.id, product: 'agro-sense', stage: stage as 'pesquisa', value, nextStep: 'Estudo regional (D0)', nextStepAt: new Date(Date.now() + 2 * 864e5) });
   }
   const now = Date.now();

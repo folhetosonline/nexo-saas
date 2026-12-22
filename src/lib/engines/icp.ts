@@ -4,6 +4,9 @@ export const CULTURAS_FOCO = ['soja', 'milho', 'algodão', 'algodao', 'cana', 'p
 /** CNAEs de produção agro relevantes (Receita Federal). */
 export const CNAE_AGRO = ['0111', '0112', '0113', '0115', '0119', '0151', '0161', '0163'];
 
+/** O ICP da planilha só cobre produtor e instituição; as outras categorias ficam sem nota (null), não com uma nota inventada. */
+export const temIcp = <T extends { type: string }>(a: T): a is T & { type: 'produtor' | 'instituicao' } => a.type === 'produtor' || a.type === 'instituicao';
+
 export function icpFit(a: { type: 'produtor' | 'instituicao'; areaHa?: number | null; culture?: string | null; uf?: string | null; carStatus?: string | null; ruralPortfolioMi?: number | null }, regional: number | null) {
   const r = regional ?? 50;
   if (a.type === 'instituicao') return Math.round(40 + Math.min(40, (a.ruralPortfolioMi ?? 0) / 60) + 0.2 * r);

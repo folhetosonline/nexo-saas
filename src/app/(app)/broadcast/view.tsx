@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import './broadcast.css';
 import { CANAIS, CONDICOES, FORMATOS, LIMITES, LIMITES_MIDIA, MIDIAS, ORDEM_CANAIS, VARIAVEIS, preencher, validar, type CanalId, type Card, type Condicao, type Contato, type Formato, type Passo } from '@/lib/broadcast/canais';
-import { REGUAS } from '@/lib/broadcast/reguas';
+import { CATEGORIAS_CONTA, MODULOS, type ModuloId, type TipoConta } from '@/lib/modulos';
+import { REGUAS as TODAS } from '@/lib/broadcast/reguas';
 import { perfilSimulado, simular, type Simulacao } from '@/lib/broadcast/simulacao';
 import { Preview } from './preview';
 import { RotasRcs } from './rotas-rcs';
@@ -14,9 +15,10 @@ const novoId = () => Math.random().toString(36).slice(2, 8);
 type Salva = { id: string; nome: string; passos: Passo[] };
 const LS = 'nexo.broadcast.reguas';
 
-export function BroadcastView({ publico, vendedor, podeEnviar }: { publico: Contato[]; vendedor: string; podeEnviar: boolean }) {
+export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modulo: ModuloId; publico: Contato[]; vendedor: string; podeEnviar: boolean }) {
+  const REGUAS = useMemo(() => TODAS.filter((r) => !r.modulo || r.modulo === modulo), [modulo]);
   // público
-  const [tipo, setTipo] = useState<'' | 'produtor' | 'instituicao'>('produtor');
+  const [tipo, setTipo] = useState<'' | TipoConta>(modulo === 'agro' ? 'produtor' : '');
   const [uf, setUf] = useState(''), [etapa, setEtapa] = useState(''), [q, setQ] = useState('');
   const ufs = useMemo(() => [...new Set(publico.map((c) => c.uf).filter(Boolean))].sort() as string[], [publico]);
   const alvo = useMemo(() => publico.filter((c) => (!tipo || c.tipo === tipo) && (!uf || c.uf === uf) && (!etapa || c.etapa === etapa)
@@ -69,7 +71,7 @@ export function BroadcastView({ publico, vendedor, podeEnviar }: { publico: Cont
         <div className="card">
           <h2>Público</h2>
           <div className="row">
-            <select value={tipo} onChange={(e) => { setTipo(e.target.value as typeof tipo); setSim(null); }} aria-label="Tipo de conta"><option value="">Todos os tipos</option><option value="produtor">Produtores</option><option value="instituicao">Instituições</option></select>
+            <select value={tipo} onChange={(e) => { setTipo(e.target.value as typeof tipo); setSim(null); }} aria-label="Tipo de conta"><option value="">Todos os tipos</option>{MODULOS[modulo].tipos.map((t) => <option key={t} value={t}>{CATEGORIAS_CONTA[t].plural}</option>)}</select>
             <select value={uf} onChange={(e) => { setUf(e.target.value); setSim(null); }} aria-label="UF"><option value="">Todas as UFs</option>{ufs.map((u) => <option key={u}>{u}</option>)}</select>
             <select value={etapa} onChange={(e) => { setEtapa(e.target.value); setSim(null); }} aria-label="Etapa"><option value="">Qualquer etapa</option>{['pesquisa', 'qualificada', 'proposta', 'ganha', 'perdida'].map((s) => <option key={s} value={s}>{s}</option>)}</select>
             <input value={q} onChange={(e) => { setQ(e.target.value); setSim(null); }} placeholder="Nome, empresa, município, cultura" aria-label="Buscar no público" style={{ flex: 1, minWidth: 180 }} />

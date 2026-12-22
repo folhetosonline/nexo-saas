@@ -7,6 +7,13 @@ export const CADENCES = {
     { d: 9, kind: 'whatsapp', label: 'WhatsApp', text: 'Só com opt-in registrado: convite para conversa com a cooperativa parceira.' },
     { d: 14, kind: 'reuniao', label: 'Reunião', text: 'Visita ou feira com a cooperativa/revenda; levar a proposta de ondas.' },
   ],
+  comercial: [
+    { d: 0, kind: 'email', label: 'E-mail', text: 'Apresentação curta com um dado do setor da empresa e uma pergunta sobre a prioridade do trimestre.' },
+    { d: 3, kind: 'ligacao', label: 'Ligação', text: 'Confirmar quem decide, o orçamento e o prazo; registrar o cargo certo na base.' },
+    { d: 7, kind: 'email', label: 'Conteúdo', text: 'Enviar um caso ou estudo do mesmo setor.' },
+    { d: 11, kind: 'reuniao', label: 'Reunião', text: 'Demonstração com o decisor e quem vai usar no dia a dia.' },
+    { d: 16, kind: 'ligacao', label: 'Follow-up', text: 'Fechar os próximos passos ou combinar quando retomar.' },
+  ],
   instituicao: [
     { d: 0, kind: 'email', label: 'E-mail', text: 'Estudo regional Agro-Sense do município com maior exposição da carteira.' },
     { d: 3, kind: 'ligacao', label: 'Ligação', text: 'Entender política de crédito, carteira rural e bureaus usados.' },
@@ -15,3 +22,6 @@ export const CADENCES = {
     { d: 20, kind: 'ligacao', label: 'Follow-up', text: 'Ajustes jurídicos/LGPD e cronograma do piloto.' },
   ],
 } as const;
+export type CadenciaId = keyof typeof CADENCES;
+export const NOME_CADENCIA: Record<CadenciaId, string> = { produtor: 'Produtor · Consórcio em Ondas', instituicao: 'Instituição · Agro-Sense', comercial: 'Empresas · Comercial' };
+export const cadenciaDe = (tipo: string): CadenciaId => (tipo === 'produtor' || tipo === 'instituicao' ? tipo : 'comercial');

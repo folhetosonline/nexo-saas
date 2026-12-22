@@ -20,8 +20,9 @@ export async function POST(req: Request) {
   const [u] = await db.insert(schema.users).values({ orgId: o.id, email, name, role: 'admin', passwordHash: await bcrypt.hash(password, 12) }).returning();
   await registrarAceite(u.id, req);
   await db.insert(schema.scoreWeights).values({ orgId: o.id, weights: DEFAULT_WEIGHTS });
-  await db.insert(schema.topics).values(['Moderfrota', 'hipoteca rural', 'consórcio agro', 'recuperação judicial produtor', 'crédito rural', 'CPR'].map((term) => ({ orgId: o.id, term })));
-  const res = NextResponse.redirect(new URL('/visao', req.url), 303);
+  await db.insert(schema.topics).values(['Moderfrota', 'hipoteca rural', 'consórcio agro', 'recuperação judicial produtor', 'crédito rural', 'CPR'].map((term) => ({ orgId: o.id, term, modulo: 'agro' })));
+  await db.insert(schema.topics).values(['varejo brasileiro', 'atacarejo', 'indústria de alimentos', 'recuperação judicial varejo'].map((term) => ({ orgId: o.id, term, modulo: 'retail' })));
+  const res = NextResponse.redirect(new URL('/hub', req.url), 303);
   res.cookies.set(COOKIE, await signSession({ uid: u.id, org: o.id, role: 'admin', name }), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600 });
   return res;
 }

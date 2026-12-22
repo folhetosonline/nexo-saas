@@ -29,7 +29,8 @@ export async function runListening(orgId: string, connector: string) {
   if (conn && !conn.enabled) return { skipped: 'desativado' };
   if (!conn?.secret && missingEnv(c.meta).length) return { skipped: `não conectado (${missingEnv(c.meta).join(', ')})` };
   if (conn && conn.usedThisMonth >= conn.monthlyQuota) return { skipped: 'cota mensal atingida' };
-  const topics = (await db.select().from(schema.topics).where(and(eq(schema.topics.orgId, orgId), eq(schema.topics.active, true)))).map((t) => t.term);
+  const ativos = (await db.select().from(schema.topics).where(and(eq(schema.topics.orgId, orgId), eq(schema.topics.active, true))));
+  const moduloDo = new Map(ativos.map((t) => [t.term, t.modulo])), topics = ativos.map((t) => t.term);
   if (!topics.length) return { skipped: 'sem tópicos' };
   const runId = await startRun(orgId, connector);
   try {
@@ -39,7 +40,7 @@ export async function runListening(orgId: string, connector: string) {
     for (const it of items) {
       const cls = classify(`${it.title ?? ''} ${it.body}`);
       const [row] = await db.insert(schema.signals).values({
-        orgId, connector, externalId: it.externalId, url: it.url, author: it.author, title: it.title, body: it.body, topic: it.topic,
+        orgId, connector, externalId: it.externalId, url: it.url, author: it.author, title: it.title, body: it.body, topic: it.topic, modulo: moduloDo.get(it.topic ?? '') ?? 'agro',
         publishedAt: it.publishedAt, comments: it.comments ?? 0, sentiment: cls.sentiment, sentimentScore: cls.score, raw: it.raw as object,
       }).onConflictDoUpdate({ target: [schema.signals.orgId, schema.signals.connector, schema.signals.externalId], set: { comments: it.comments ?? 0 } })
         .returning({ id: schema.signals.id, createdAt: schema.signals.createdAt });

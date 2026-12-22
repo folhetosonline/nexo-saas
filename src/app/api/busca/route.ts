@@ -1,6 +1,7 @@
-import { and, eq, ilike, or, sql, gte, type SQL } from 'drizzle-orm';
+import { and, eq, ilike, inArray, or, sql, gte, type SQL } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { db, schema } from '@/db';
+import { MODULOS } from '@/lib/modulos';
 import { getSession } from '@/lib/auth';
 import { fetchCnpj } from '@/lib/connectors/brasilapi';
 import { FARMS, FIELDS } from '@/features/geo/lib/data';
@@ -20,7 +21,8 @@ export async function GET(req: Request) {
   const tipo = p.get('tipo'), uf = p.get('uf'), areaMin = Number(p.get('areaMin') ?? 0);
   const cultura = (p.get('cultura') ?? '').split(',').map(Number).filter((n) => CLASSES[n]);
 
-  const conds: SQL[] = [eq(schema.accounts.orgId, s.org)];
+  // o mapa é do NEXO Agro: a busca não traz varejo e indústria da base única
+  const conds: SQL[] = [eq(schema.accounts.orgId, s.org), inArray(schema.accounts.type, [...MODULOS.agro.tipos])];
   if (tipo === 'produtor' || tipo === 'instituicao') conds.push(eq(schema.accounts.type, tipo));
   if (uf) conds.push(eq(schema.municipalities.uf, uf.toUpperCase()));
   if (areaMin > 0) conds.push(gte(schema.accounts.areaHa, areaMin));

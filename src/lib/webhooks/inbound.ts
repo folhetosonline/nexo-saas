@@ -1,12 +1,14 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '@/db';
+import { TIPOS_CONTA } from '../modulos';
 import { createAccount } from '../services';
 
 /** Formato normalizado de lead que qualquer fonte de entrada vira. */
 export const LeadIn = z.object({
   externalId: z.string().min(1),
-  type: z.enum(['produtor', 'instituicao']).default('produtor'),
+  type: z.enum(TIPOS_CONTA).default('produtor'),
+  setor: z.string().optional(),
   company: z.string().min(2),
   cnpj: z.string().optional(),
   contactName: z.string().optional(),
@@ -46,7 +48,7 @@ export async function ingestLead(orgId: string, source: string, lead: LeadIn, ra
   if (!ev) return { duplicate: true as const };
   try {
     const acc = await createAccount(orgId, {
-      type: lead.type, name: lead.company, cnpj: lead.cnpj, areaHa: lead.areaHa, culture: lead.culture, ibge: lead.ibge,
+      type: lead.type, setor: lead.setor, name: lead.company, cnpj: lead.cnpj, areaHa: lead.areaHa, culture: lead.culture, ibge: lead.ibge,
       source: `Webhook · ${source}`,
       contact: lead.contactName ? { name: lead.contactName, email: lead.email, phone: lead.phone, whatsappOptIn: lead.whatsappOptIn } : undefined,
       note: lead.note,

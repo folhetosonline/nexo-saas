@@ -1,15 +1,17 @@
 import Link from 'next/link';
 import { requireSession } from '@/lib/auth';
+import { MODULOS } from '@/lib/modulos';
+import { moduloAtual } from '@/lib/modulo-atual';
 import { overview } from '@/lib/services';
 import { db, schema } from '@/db';
-import { and, asc, eq, lte, notInArray } from 'drizzle-orm';
-import { Bar, brl, dt, Head, STAGES } from '@/components/ui';
+import { and, asc, eq, inArray, lte, notInArray } from 'drizzle-orm';
+import { Bar, brl, dt, Head, num, STAGES } from '@/components/ui';
 import { BaseProdutores } from './base-produtores';
 
 export default async function Visao({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
-  const s = await requireSession();
+  const s = await requireSession(), modulo = await moduloAtual(), agro = modulo === 'agro';
   const days = [7, 30, 90].includes(Number((await searchParams).d)) ? Number((await searchParams).d) : 30;
-  const o = await overview(s.org, days);
+  const o = await overview(s.org, modulo, days);
   const f = Object.fromEntries(o.funnel.map((x) => [x.s, x]));
   const open = o.funnel.filter((x) => x.s !== 'ganha' && x.s !== 'perdida');
   const openN = open.reduce((a, x) => a + x.n, 0), openV = open.reduce((a, x) => a + x.v, 0);
@@ -17,27 +19,28 @@ export default async function Visao({ searchParams }: { searchParams: Promise<{ 
   const totalSent = o.sentiment.reduce((a, x) => a + x.n, 0);
   const due = await db.select({ o: schema.opportunities, a: schema.accounts }).from(schema.opportunities)
     .innerJoin(schema.accounts, eq(schema.accounts.id, schema.opportunities.accountId))
-    .where(and(eq(schema.opportunities.orgId, s.org), notInArray(schema.opportunities.stage, ['ganha', 'perdida']), lte(schema.opportunities.nextStepAt, new Date(Date.now() + 2 * 864e5))))
+    .where(and(eq(schema.opportunities.orgId, s.org), inArray(schema.accounts.type, [...MODULOS[modulo].tipos]), notInArray(schema.opportunities.stage, ['ganha', 'perdida']), lte(schema.opportunities.nextStepAt, new Date(Date.now() + 2 * 864e5))))
     .orderBy(asc(schema.opportunities.nextStepAt)).limit(8);
   // série diária completa (dias sem post = 0)
   const map = new Map(o.daily.map((x) => [x.d, x.c || x.n]));
   const series = [...Array(days)].map((_, i) => { const d = new Date(Date.now() - (days - 1 - i) * 864e5); const k = d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); return [k, map.get(k) ?? 0] as const; });
   const mx = Math.max(1, ...series.map((x) => x[1]));
+  const contatos = o.porTipo.reduce((a, x) => a + x.c, 0), contas = o.porTipo.reduce((a, x) => a + x.n, 0);
   const connected = o.connections.filter((c) => c.enabled && !c.lastError).length;
   const maxF = Math.max(1, ...STAGES.map(([k]) => f[k]?.n ?? 0));
 
   return (
     <>
-      <Head title={`Visão geral · últimos ${days} dias`} sub={`${openN} oportunidades abertas somando ${brl(openV)}. Sinais de mercado viram contas, o score Agro-Sense prioriza e o consórcio vira proposta.`}>
+      <Head title={`Visão geral · últimos ${days} dias`} sub={`${openN} oportunidades abertas somando ${brl(openV)}. ${agro ? 'Sinais de mercado viram contas, o score Agro-Sense prioriza e o consórcio vira proposta.' : 'Sinais de mercado viram contas e contas viram proposta.'}`}>
         {[7, 30, 90].map((d) => <Link key={d} className={`btn sm ${d === days ? 'pri' : ''}`} href={`/visao?d=${d}`}>{d}d</Link>)}
       </Head>
       <div className="grid g4" style={{ marginBottom: 14 }}>
-        <div className="card kpi"><span>Contatos e contas</span><b>{o.accounts.n}</b><small>{o.accounts.n - o.accounts.i} produtores · {o.accounts.i} instituições</small></div>
+        <div className="card kpi"><span>Contatos do módulo</span><b>{num(contatos)}</b><small>em {num(contas)} empresas · <Link href="/contatos">abrir a base</Link></small></div>
         <div className="card kpi"><span>Posts monitorados</span><b>{o.signals.n}</b><small>{o.signals.c} comentários no período</small></div>
         <div className="card kpi hi"><span>Oportunidades abertas</span><b>{openN}</b><small>{brl(f.proposta?.v ?? 0)} em proposta</small></div>
         <div className="card kpi"><span>Fontes conectadas</span><b>{connected}</b><small><Link href="/integracoes">Configurar coleta</Link></small></div>
       </div>
-      <BaseProdutores />
+      {agro && <BaseProdutores />}
       <div className="grid g2" style={{ marginBottom: 14 }}>
         <div className="card">
           <h2>Radar de mercado: comentários por dia</h2>

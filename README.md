@@ -2,6 +2,11 @@
 
 SaaS multi-empresa que junta o **Módulo 1 (Consórcio em Ondas)**, o **Módulo 2 (score Agro-Sense)** e a operação comercial do NEXO Revenue: contatos e contas, pipeline, social listening, cadências, integrações, webhooks e API REST.
 
+## Hub de módulos
+Depois do login, `/hub` pergunta qual módulo abrir: **NEXO Agro** ou **NEXO Retail e Indústria**. O seletor no canto superior esquerdo troca de módulo em qualquer tela (cookie `nexo_modulo`). Cada módulo é uma entrada em `src/lib/modulos.ts` (nome, cor, categorias de conta e menu).
+
+A base é **uma só** para todos os módulos: `/contatos` lista pessoas e empresas com filtros por categoria, setor, empresa, cargo, nível, UF e dados de contato, e exporta em CSV. `/contatos/importar` recebe planilhas em CSV (Google Planilhas, HubSpot, exportação de conexões do LinkedIn): o setor define a categoria, reimportar atualiza sem duplicar e ninguém entra com opt-in marcado.
+
 ## Stack
 Next.js 15 (App Router, server actions) · Postgres (Supabase ou qualquer Postgres) com Drizzle ORM · sessão JWT em cookie httpOnly · cron do Vercel (ou qualquer agendador chamando `/api/cron/*`).
 

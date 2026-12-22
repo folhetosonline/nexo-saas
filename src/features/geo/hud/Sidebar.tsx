@@ -7,6 +7,7 @@ import { set, useStore } from '../store';
 import { flyToField } from '../map/MapView';
 import { Tip } from './ui';
 import { FiltrosBusca, ResultadosBusca } from './Busca';
+import { ModuloSwitcher } from '@/components/ModuloSwitcher';
 import { NexoWordmark } from '@/components/NexoWordmark';
 
 /** Tendência de vigor por talhão: NDVI médio na data atual vs 2 imagens antes. Calculado uma vez por data. */
@@ -36,9 +37,10 @@ export const Sidebar = memo(function Sidebar() {
   return (
     <aside className="hud absolute bottom-[40px] left-3 top-3 z-20 flex w-[300px] flex-col overflow-hidden" aria-label="Fazendas, safras e talhões">
       <header className="flex items-center gap-2 px-3 pb-2 pt-3">
-        <a href="/visao" className="nexo-brand min-w-0 flex-1 rounded-md" aria-label="nexo, voltar para a visão geral"><NexoWordmark width={84} color="#e3f8f1" /><div className="mt-1.5 text-2xs text-fg-3">Agro Intelligence · Talhões</div></a>
+        <a href="/visao" className="nexo-brand min-w-0 flex-1 rounded-md" aria-label="nexo, voltar para a visão geral"><NexoWordmark width={84} color="#e3f8f1" /></a>
         <Tip label="Recolher" keys={['[']}><button className="ctl px-2" aria-label="Recolher painel" onClick={() => set({ sidebar: false })}><PanelLeft size={16} /></button></Tip>
       </header>
+      <div className="px-3 pb-2"><ModuloSwitcher atual="agro" /></div>
       <div className="px-3 pb-2">
         <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 focus-within:border-line-strong">
           <Search size={14} className="text-fg-3" />

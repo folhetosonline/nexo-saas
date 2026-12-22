@@ -1,6 +1,8 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
+import { MODULOS } from '@/lib/modulos';
+import { moduloAtual } from '@/lib/modulo-atual';
 import { Head } from '@/components/ui';
 import type { Contato } from '@/lib/broadcast/canais';
 import { BroadcastView } from './view';
@@ -9,9 +11,11 @@ export const metadata = { title: 'Broadcast · NEXO' };
 
 export default async function Broadcast() {
   const s = await requireSession();
+  const modulo = await moduloAtual();
   const contas = await db.select({ a: schema.accounts, muni: schema.municipalities.name, uf: schema.municipalities.uf })
     .from(schema.accounts).leftJoin(schema.municipalities, eq(schema.accounts.ibge, schema.municipalities.ibge))
-    .where(eq(schema.accounts.orgId, s.org)).limit(2000);
+    .where(and(eq(schema.accounts.orgId, s.org), inArray(schema.accounts.type, [...MODULOS[modulo].tipos])))
+    .orderBy(asc(schema.accounts.createdAt)).limit(2000);
   const ids = contas.map((c) => c.a.id);
   const [cts, ops] = await Promise.all([
     ids.length ? db.select().from(schema.contacts).where(inArray(schema.contacts.accountId, ids)) : [],
@@ -28,7 +32,7 @@ export default async function Broadcast() {
   return (
     <>
       <Head title="Broadcast" sub="Réguas em RCS, WhatsApp com agente, e-mail e LinkedIn (post, comentário, Messenger, InMail e convite de até 300 caracteres). RCS (Twilio ou Vonage) e WhatsApp (Meta) enviam de verdade para quem tem opt-in, pelas rotas ligadas em Integrações; e-mail e LinkedIn seguem em simulação." />
-      <BroadcastView publico={publico} vendedor={s.name?.split(' ')[0] || 'consultor NEXO'} podeEnviar={s.role === 'admin' || s.role === 'sdr'} />
+      <BroadcastView key={modulo} modulo={modulo} publico={publico} vendedor={s.name?.split(' ')[0] || 'consultor NEXO'} podeEnviar={s.role === 'admin' || s.role === 'sdr'} />
     </>
   );
 }

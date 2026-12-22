@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const ok = u && (await bcrypt.compare(password, u.passwordHash));
   if (!ok) return NextResponse.redirect(new URL('/login?erro=1', req.url), 303);
   await registrarAceite(u.id, req);
-  const res = NextResponse.redirect(new URL('/visao', req.url), 303);
+  const res = NextResponse.redirect(new URL('/hub', req.url), 303);
   res.cookies.set(COOKIE, await signSession({ uid: u.id, org: u.orgId, role: u.role, name: u.name }), {
     httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600,
   });

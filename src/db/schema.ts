@@ -1,9 +1,10 @@
+import { sql } from 'drizzle-orm';
 import {
   pgTable, uuid, text, integer, boolean, timestamp, jsonb, numeric, pgEnum, uniqueIndex, index, real,
 } from 'drizzle-orm/pg-core';
 
 export const roleEnum = pgEnum('role', ['admin', 'sdr', 'analista', 'cliente']);
-export const accountTypeEnum = pgEnum('account_type', ['produtor', 'instituicao']);
+export const accountTypeEnum = pgEnum('account_type', ['produtor', 'instituicao', 'agroempresa', 'varejo', 'industria', 'outros']);
 export const stageEnum = pgEnum('stage', ['pesquisa', 'qualificada', 'proposta', 'ganha', 'perdida']);
 export const sentimentEnum = pgEnum('sentiment', ['positivo', 'negativo', 'neutro', 'revisar']);
 export const runStatusEnum = pgEnum('run_status', ['rodando', 'ok', 'erro']);
@@ -77,7 +78,7 @@ export const scoreWeights = pgTable('score_weights', {
   updatedAt: ts(),
 });
 
-/** Contas: produtores (Módulo 1) e instituições financeiras (Módulo 2). */
+/** Contas: base única dos módulos. `type` é a categoria e define em qual módulo a conta aparece (src/lib/modulos.ts). */
 export const accounts = pgTable('accounts', {
   id: uuid().primaryKey().defaultRandom(),
   orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
@@ -86,6 +87,8 @@ export const accounts = pgTable('accounts', {
   cnpj: text(),
   cnae: text(),
   ibge: integer().references(() => municipalities.ibge),
+  setor: text(), // setor econômico (filtro da base); null = não classificado
+  uf: text(), // quando a origem só informa o estado; com município, vale o do IBGE
   culture: text(),
   areaHa: integer(),
   carStatus: text(), // ativo | pendente | cancelado | desconhecido
@@ -97,7 +100,7 @@ export const accounts = pgTable('accounts', {
   optOut: boolean().notNull().default(false),
   createdAt: ts(),
   updatedAt: ts(),
-}, (t) => [index('acc_org').on(t.orgId), uniqueIndex('acc_org_cnpj').on(t.orgId, t.cnpj)]);
+}, (t) => [index('acc_org').on(t.orgId), uniqueIndex('acc_org_cnpj').on(t.orgId, t.cnpj), index('acc_org_type').on(t.orgId, t.type), index('acc_org_nome').on(t.orgId, sql`lower(${t.name})`)]);
 
 export const contacts = pgTable('contacts', {
   id: uuid().primaryKey().defaultRandom(),
@@ -107,6 +110,9 @@ export const contacts = pgTable('contacts', {
   role: text(),
   email: text(),
   phone: text(),
+  linkedin: text(),
+  /** Id na origem (planilha, CRM): reimportar o mesmo arquivo atualiza em vez de duplicar. */
+  externalId: text(),
   whatsappOptIn: boolean().notNull().default(false),
   /** Consentimento para SMS/RCS (LGPD): só contatos com isto marcado recebem disparo real. */
   smsOptIn: boolean().notNull().default(false),
@@ -114,7 +120,7 @@ export const contacts = pgTable('contacts', {
   smsOptInSource: text(),
   source: text().notNull(),
   createdAt: ts(),
-});
+}, (t) => [index('ct_org').on(t.orgId), index('ct_acc').on(t.accountId), uniqueIndex('ct_org_ext').on(t.orgId, t.externalId)]);
 
 export const opportunities = pgTable('opportunities', {
   id: uuid().primaryKey().defaultRandom(),
@@ -148,6 +154,7 @@ export const topics = pgTable('topics', {
   id: uuid().primaryKey().defaultRandom(),
   orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
   term: text().notNull(),
+  modulo: text().notNull().default('agro'),
   active: boolean().notNull().default(true),
   createdAt: ts(),
 }, (t) => [uniqueIndex('topic_org_term').on(t.orgId, t.term)]);
@@ -162,6 +169,7 @@ export const signals = pgTable('signals', {
   title: text(),
   body: text().notNull(),
   topic: text(),
+  modulo: text().notNull().default('agro'),
   publishedAt: timestamp({ withTimezone: true }).notNull(),
   comments: integer().notNull().default(0),
   sentiment: sentimentEnum().notNull().default('revisar'),

@@ -1,0 +1,16 @@
+/* Folha própria (sem depender de globals.css nem do Tailwind): a mesma aba aparece no app e no mapa. */
+.caixa{position:relative;font-family:Inter,system-ui,sans-serif}
+.caixa .aba{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 10px;border:1px solid #ffffff1f;border-radius:10px;background:#ffffff0d;color:#ECE8DC;font:600 13px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+.aba span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aba:hover,.aba[aria-expanded=true]{border-color:#ffffff3d}
+.caixa i{flex:none;width:9px;height:9px;border-radius:3px}
+.lista{position:absolute;z-index:40;top:calc(100% + 6px);left:0;right:0;margin:0;padding:6px;border:1px solid #ffffff29;border-radius:12px;background:#16201A;box-shadow:0 14px 34px #0009}
+.lista button{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:44px;padding:9px;border:0;border-radius:8px;background:none;color:#ECE8DC;text-align:left;font:400 13px/1.35 Inter,system-ui,sans-serif;cursor:pointer}
+.lista button i{margin-top:4px}
+.lista button:hover,.lista button[aria-current]{background:#ffffff12}
+.lista b{display:block;font-weight:600}
+.lista small{display:block;font-size:12px;color:#A9B5AC}
+.lista a{display:flex;align-items:center;min-height:40px;margin-top:4px;padding:0 9px;border-radius:8px;color:#A9B5AC;font-size:13px;text-decoration:none}
+.lista a:hover{background:#ffffff12;color:#ECE8DC}
+.caixa :focus-visible{outline:2px solid #E0B04E;outline-offset:2px}
+@media(max-width:860px){.lista{position:fixed;top:64px;left:8px;right:8px}.aba span{max-width:190px}}

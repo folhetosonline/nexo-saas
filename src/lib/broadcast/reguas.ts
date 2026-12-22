@@ -1,9 +1,10 @@
+import type { ModuloId } from '../modulos';
 import type { Passo } from './canais';
 
 /** Réguas prontas. Textos usam {{variáveis}} preenchidas por contato. */
-export const REGUAS: { id: string; nome: string; descricao: string; publico: 'produtor' | 'instituicao' | ''; passos: Passo[] }[] = [
+export const REGUAS: { id: string; nome: string; descricao: string; publico: 'produtor' | 'instituicao' | ''; /** sem módulo = aparece em todos */ modulo?: ModuloId; passos: Passo[] }[] = [
   {
-    id: 'produtor-omni', nome: 'Produtor · Consórcio em Ondas (omnicanal)', publico: 'produtor',
+    id: 'produtor-omni', nome: 'Produtor · Consórcio em Ondas (omnicanal)', publico: 'produtor', modulo: 'agro',
     descricao: 'Abre no WhatsApp com quem deu opt-in, reforça por RCS e e-mail, aquece no LinkedIn e fecha com o agente.',
     passos: [
       { id: 'p1', dia: 0, canal: 'whatsapp', condicao: 'todos', formato: 'midia', midia: 'maquinario', texto: 'Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO. Ajudamos produtores de {{municipio}} a trocar máquina e armazenar sem hipotecar a fazenda, com consórcio em ondas. Posso te mandar uma simulação para {{area}} de {{cultura}}?', botoes: 'Quero a simulação\nAgora não' },
@@ -20,7 +21,7 @@ export const REGUAS: { id: string; nome: string; descricao: string; publico: 'pr
     ],
   },
   {
-    id: 'instituicao-li', nome: 'Instituição · Agro-Sense (LinkedIn primeiro)', publico: 'instituicao',
+    id: 'instituicao-li', nome: 'Instituição · Agro-Sense (LinkedIn primeiro)', publico: 'instituicao', modulo: 'agro',
     descricao: 'Post com o estudo regional, comentário e convite para quem decide crédito, InMail para quem não aceitar e e-mail com o estudo.',
     passos: [
       { id: 'i1', dia: 0, canal: 'li_post', condicao: 'todos', texto: 'Onde está o risco da carteira rural em 2027? Cruzamos satélite (NDVI), clima, endividamento e processos de 11 municípios do Centro-Oeste e do Matopiba. O resultado: inadimplência e vigor da lavoura andam juntos 6 meses antes do balanço. Estudo completo nos comentários. #agro #credito' },
@@ -29,6 +30,16 @@ export const REGUAS: { id: string; nome: string; descricao: string; publico: 'pr
       { id: 'i4', dia: 6, canal: 'li_messenger', condicao: 'conectado', texto: 'Obrigado pela conexão, {{primeiro_nome}}. Posso te mandar o recorte do estudo para os municípios onde a {{empresa}} tem mais exposição?' },
       { id: 'i5', dia: 8, canal: 'li_inmail', condicao: 'nao_conectado', assunto: 'Score de risco por município para a {{empresa}}', texto: '{{primeiro_nome}}, fizemos o Agro-Sense para a região de {{municipio}}: satélite, clima, endividamento e jurídico num score que sai por API. Faz sentido uma demonstração de 20 minutos?' },
       { id: 'i6', dia: 10, canal: 'email', condicao: 'sem_resposta', assunto: 'Estudo Agro-Sense · {{municipio}}', texto: 'Olá, {{primeiro_nome}},\n\nSegue o estudo regional com os indicadores de {{municipio}}/{{uf}} e a metodologia do score.\n\nSe quiser, mostro em 20 minutos como ele entra na política de crédito da {{empresa}}.\n\n{{vendedor}} · NEXO\n\nPara não receber mais, use o link de descadastro abaixo.' },
+    ],
+  },
+  {
+    id: 'retail-decisor', nome: 'Varejo e Indústria · Decisor (e-mail primeiro)', publico: '', modulo: 'retail',
+    descricao: 'E-mail curto, convite no LinkedIn e retomada por mensagem com quem aceitar.',
+    passos: [
+      { id: 'r1', dia: 0, canal: 'email', condicao: 'todos', assunto: '{{empresa}}: uma pergunta rápida', texto: 'Olá, {{primeiro_nome}},\n\nSou {{vendedor}}, da NEXO. Trabalhamos com inteligência comercial para varejo e indústria: reunimos numa base só as empresas, os decisores e os sinais de mercado de cada setor.\n\nVocê é a pessoa certa na {{empresa}} para falar sobre isso?\n\n{{vendedor}}\nNEXO\n\nPara não receber mais, use o link de descadastro abaixo.' },
+      { id: 'r2', dia: 2, canal: 'li_convite', condicao: 'nao_conectado', texto: '{{primeiro_nome}}, trabalho com inteligência comercial para varejo e indústria e acompanho a {{empresa}}. Vamos nos conectar?' },
+      { id: 'r3', dia: 6, canal: 'li_messenger', condicao: 'conectado', texto: 'Obrigado pela conexão, {{primeiro_nome}}. Faz sentido uma conversa de 20 minutos sobre como a {{empresa}} encontra novos clientes hoje?' },
+      { id: 'r4', dia: 9, canal: 'email', condicao: 'sem_resposta', assunto: 'Re: {{empresa}}', texto: 'Olá, {{primeiro_nome}},\n\nRetomo só para saber se o assunto cabe agora ou se é melhor eu voltar no próximo trimestre.\n\n{{vendedor}}\nNEXO\n\nPara não receber mais, use o link de descadastro abaixo.' },
     ],
   },
   { id: 'vazia', nome: 'Régua em branco', publico: '', descricao: 'Comece do zero.', passos: [] },

@@ -58,7 +58,7 @@ for (const org of orgs) {
   for (const [i, c] of contas.entries()) {
     const uf = ufDe(c.ibge), vi = vendedorDaUf(uf);
     const hist = historico(i, { type: c.type, areaHa: c.areaHa ?? 0, necessidades: c.necessidades as never, uf, stage: c.stage, anual: c.type === 'instituicao' && c.value ? Math.round(c.value * 0.5) : undefined });
-    const dados = { name: c.name, type: c.type, ibge: c.ibge, culture: c.culture ?? null, areaHa: c.areaHa ?? null, carStatus: c.carStatus ?? null, ruralPortfolioMi: c.ruralPortfolioMi ?? null, own: c.own ?? null,
+    const dados = { name: c.name, type: c.type, setor: c.type === 'produtor' ? 'Produção rural' : 'Finanças e seguros', ibge: c.ibge, culture: c.culture ?? null, areaHa: c.areaHa ?? null, carStatus: c.carStatus ?? null, ruralPortfolioMi: c.ruralPortfolioMi ?? null, own: c.own ?? null,
       enrichment: { exemplo: true, historico: hist, necessidades: c.necessidades ?? [] }, source: 'Dado de exemplo (demonstração)', isSample: true, updatedAt: new Date() };
     const [ex] = await db.select().from(schema.accounts).where(and(eq(schema.accounts.orgId, org.id), eq(schema.accounts.name, c.name)));
     const id = ex ? (await db.update(schema.accounts).set(dados).where(eq(schema.accounts.id, ex.id)).returning())[0].id

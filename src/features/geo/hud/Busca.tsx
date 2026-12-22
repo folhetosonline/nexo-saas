@@ -106,7 +106,7 @@ export const ResultadosBusca = memo(function ResultadosBusca() {
           <div className="font-medium text-fg">{res.receita.fantasia || res.receita.razao}</div>
           <div className="text-fg-3">{res.receita.cnpj} · {res.receita.municipio}/{res.receita.uf} · {res.receita.situacao}</div>
           <div className="mt-0.5 text-fg-3">{res.receita.cnae}</div>
-          <a href={`/contatos?cnpj=${res.receita.cnpj.replace(/\D/g, '')}`} className="ctl mt-1.5 h-7 w-fit px-2 text-xs"><UserPlus size={13} />Adicionar à carteira</a>
+          <a href={`/contatos/nova?cnpj=${res.receita.cnpj.replace(/\D/g, '')}`} className="ctl mt-1.5 h-7 w-fit px-2 text-xs"><UserPlus size={13} />Adicionar à carteira</a>
         </div></>}
       {res.contas.length > 0 && <><H>Contas ({res.contas.length})</H>
         {res.contas.slice(0, 8).map((c, i) => { const farm = farmDaConta(c.name); return (

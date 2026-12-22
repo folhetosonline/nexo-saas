@@ -6,6 +6,8 @@ import bcrypt from 'bcryptjs';
 import { and, eq } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
+import { ehTipo, type TipoConta } from '@/lib/modulos';
+import { moduloAtual } from '@/lib/modulo-atual';
 import { createAccount, moveStage } from '@/lib/services';
 import { encrypt, sha256, token } from '@/lib/crypto';
 import { runListening, refreshMunicipality } from '@/lib/jobs';
@@ -21,10 +23,12 @@ async function flash(msg: string) {
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const numOrU = (f: FormData, k: string) => { const v = Number(str(f, k)); return str(f, k) && Number.isFinite(v) ? v : undefined; };
 
+const tipoDe = (f: FormData): TipoConta => { const t = str(f, 'type'); return ehTipo(t) ? t : 'produtor'; };
+
 export async function addAccount(f: FormData) {
   const s = await requireSession();
   const acc = await createAccount(s.org, {
-    type: str(f, 'type') === 'instituicao' ? 'instituicao' : 'produtor', name: str(f, 'name'), cnpj: str(f, 'cnpj') || undefined,
+    type: tipoDe(f), setor: str(f, 'setor') || undefined, uf: str(f, 'uf').toUpperCase().slice(0, 2) || undefined, name: str(f, 'name'), cnpj: str(f, 'cnpj') || undefined,
     areaHa: numOrU(f, 'areaHa'), culture: str(f, 'culture') || undefined, carStatus: str(f, 'carStatus') || undefined,
     ruralPortfolioMi: numOrU(f, 'ruralPortfolioMi'), ibge: numOrU(f, 'ibge'), source: str(f, 'source') || 'Cadastro manual',
     contact: str(f, 'contactName') ? { name: str(f, 'contactName'), role: str(f, 'contactRole'), email: str(f, 'email') || undefined, phone: str(f, 'phone') || undefined, whatsappOptIn: f.get('optin') === 'on', smsOptIn: f.get('smsOptin') === 'on' && !!str(f, 'phone') } : undefined,
@@ -62,9 +66,17 @@ export async function addNote(f: FormData) {
   revalidatePath(`/contatos/${str(f, 'account')}`);
 }
 
+/** Classificação da conta na base única: categoria (define o módulo), setor, UF e opt-out. */
+export async function classifyAccount(f: FormData) {
+  const s = await requireSession(['admin', 'sdr', 'analista']);
+  await db.update(schema.accounts).set({ type: tipoDe(f), setor: str(f, 'setor') || null, uf: str(f, 'uf').toUpperCase().slice(0, 2) || null, optOut: f.get('optOut') === 'on', updatedAt: new Date() })
+    .where(and(eq(schema.accounts.id, str(f, 'id')), eq(schema.accounts.orgId, s.org)));
+  revalidatePath(`/contatos/${str(f, 'id')}`);
+}
+
 export async function updateOwn(f: FormData) {
   const s = await requireSession();
-  await db.update(schema.accounts).set({ own: { ndvi: numOrU(f, 'ndvi'), div: numOrU(f, 'div'), jur: numOrU(f, 'jur') }, carStatus: str(f, 'carStatus'), areaHa: numOrU(f, 'areaHa'), culture: str(f, 'culture') || null, optOut: f.get('optOut') === 'on', updatedAt: new Date() })
+  await db.update(schema.accounts).set({ own: { ndvi: numOrU(f, 'ndvi'), div: numOrU(f, 'div'), jur: numOrU(f, 'jur') }, carStatus: str(f, 'carStatus'), areaHa: numOrU(f, 'areaHa'), culture: str(f, 'culture') || null, updatedAt: new Date() })
     .where(and(eq(schema.accounts.id, str(f, 'id')), eq(schema.accounts.orgId, s.org)));
   revalidatePath(`/contatos/${str(f, 'id')}`);
 }
@@ -106,7 +118,7 @@ export async function refreshMuni(f: FormData) {
 export async function addTopic(f: FormData) {
   const s = await requireSession();
   const term = str(f, 'term');
-  if (term) await db.insert(schema.topics).values({ orgId: s.org, term }).onConflictDoNothing();
+  if (term) await db.insert(schema.topics).values({ orgId: s.org, term, modulo: await moduloAtual() }).onConflictDoNothing();
   revalidatePath('/listening');
 }
 export async function removeTopic(f: FormData) {
@@ -123,7 +135,7 @@ export async function convertSignal(f: FormData) {
   const s = await requireSession();
   const [sig] = await db.select().from(schema.signals).where(and(eq(schema.signals.id, str(f, 'id')), eq(schema.signals.orgId, s.org)));
   const acc = await createAccount(s.org, {
-    type: str(f, 'type') === 'instituicao' ? 'instituicao' : 'produtor', name: str(f, 'name') || `A identificar · ${sig.author ?? sig.connector}`,
+    type: tipoDe(f), name: str(f, 'name') || `A identificar · ${sig.author ?? sig.connector}`,
     cnpj: str(f, 'cnpj') || undefined, ibge: sig.ibge ?? undefined, source: `Sinal social · ${sig.connector}`, note: `Sinal revisado: ${sig.url ?? ''}\n${sig.body.slice(0, 500)}`,
   }, s.uid);
   await db.update(schema.signals).set({ accountId: acc.id, reviewed: true }).where(eq(schema.signals.id, sig.id));

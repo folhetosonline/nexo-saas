@@ -3,6 +3,8 @@ import { and, desc, eq, gte } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
 import { LISTENING, missingEnv } from '@/lib/connectors';
+import { CATEGORIAS_CONTA, MODULOS } from '@/lib/modulos';
+import { moduloAtual } from '@/lib/modulo-atual';
 import { dt, dth, Head } from '@/components/ui';
 import { addTopic, convertSignal, removeTopic, reviewSignal, runConnectorNow } from '../actions';
 
@@ -10,10 +12,11 @@ export default async function Listening({ searchParams }: { searchParams: Promis
   const s = await requireSession();
   const { f = 'todos' } = await searchParams;
   const since = new Date(Date.now() - 90 * 864e5);
-  const where = [eq(schema.signals.orgId, s.org), gte(schema.signals.publishedAt, since)];
+  const modulo = await moduloAtual();
+  const where = [eq(schema.signals.orgId, s.org), eq(schema.signals.modulo, modulo), gte(schema.signals.publishedAt, since)];
   if (f === 'revisar') where.push(eq(schema.signals.reviewed, false));
   const sig = await db.select().from(schema.signals).where(and(...where)).orderBy(desc(schema.signals.publishedAt)).limit(100);
-  const topics = await db.select().from(schema.topics).where(eq(schema.topics.orgId, s.org));
+  const topics = await db.select().from(schema.topics).where(and(eq(schema.topics.orgId, s.org), eq(schema.topics.modulo, modulo)));
   const conns = await db.select().from(schema.connections).where(eq(schema.connections.orgId, s.org));
   const pending = sig.filter((x) => !x.reviewed).length;
   return (
@@ -31,7 +34,7 @@ export default async function Listening({ searchParams }: { searchParams: Promis
               <form action={reviewSignal} className="row"><input type="hidden" name="id" value={g.id} />{['positivo', 'negativo', 'neutro'].map((k) => <button key={k} className={`sm ${k}`} name="sentiment" value={k} aria-pressed={g.reviewed && g.sentiment === k}>{k}</button>)}</form>
               {g.accountId ? <Link className="btn sm" href={`/contatos/${g.accountId}`}>Ver conta</Link> :
                 <details><summary className="btn sm pri">Converter em conta</summary><form action={convertSignal} className="grid" style={{ marginTop: 8 }}><input type="hidden" name="id" value={g.id} />
-                  <input name="name" placeholder="Nome da empresa/produtor" aria-label="Nome" /><input name="cnpj" placeholder="CNPJ (opcional)" aria-label="CNPJ" /><select name="type" aria-label="Tipo"><option value="produtor">Produtor</option><option value="instituicao">Instituição</option></select><button className="sm pri">Criar conta e oportunidade</button></form></details>}
+                  <input name="name" placeholder="Nome da empresa/produtor" aria-label="Nome" /><input name="cnpj" placeholder="CNPJ (opcional)" aria-label="CNPJ" /><select name="type" aria-label="Tipo">{MODULOS[modulo].tipos.map((t) => <option key={t} value={t}>{CATEGORIAS_CONTA[t].nome}</option>)}</select><button className="sm pri">Criar conta e oportunidade</button></form></details>}
             </div></div>)
             : <p className="muted">O radar está pronto e os posts aparecem depois da primeira coleta. Conecte uma fonte ao lado e clique em Coletar agora.</p>}
         </div>
@@ -47,8 +50,9 @@ export default async function Listening({ searchParams }: { searchParams: Promis
             })}</tbody></table>
           </div>
           <div className="card"><h2>Tópicos monitorados</h2>
+            {!topics.length && <p className="muted">Nenhum tópico neste módulo. Adicione os termos que interessam a {MODULOS[modulo].nome} para começar a coleta.</p>}
             <div className="row">{topics.map((t) => <form key={t.id} action={removeTopic}><input type="hidden" name="id" value={t.id} /><span className="pill">{t.term} <button className="sm" style={{ minHeight: 20, padding: '0 4px', border: 0, background: 'none' }} aria-label={`Remover ${t.term}`}>×</button></span></form>)}</div>
-            <form action={addTopic} className="row" style={{ marginTop: 10 }}><input name="term" placeholder="Novo tópico" aria-label="Novo tópico" style={{ flex: 1 }} /><button className="sm">Adicionar</button></form>
+            <form action={addTopic} className="row" style={{ marginTop: 10 }}><input name="term" required placeholder="Novo tópico" aria-label="Novo tópico" style={{ flex: 1 }} /><button className="sm">Adicionar</button></form>
           </div>
           <div className="card"><h2>LinkedIn, do jeito permitido</h2><p className="muted">Os termos do LinkedIn proíbem raspagem e automação de perfis. Aqui entram: comentários na página que vocês administram (Community Management API), leads dos Lead Gen Forms por webhook, e contas que o SDR encontra no Sales Navigator e cadastra à mão com a origem registrada.</p></div>
         </div>

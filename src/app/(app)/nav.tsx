@@ -1,21 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ModuloSwitcher } from '@/components/ModuloSwitcher';
 import { NexoWordmark } from '@/components/NexoWordmark';
+import { MODULOS, type ModuloId } from '@/lib/modulos';
 
-const GROUPS: [string, [string, string, string][]][] = [
-  ['Operação', [['/visao', '', 'Visão geral'], ['/mapa', 'GEO', 'Mapa de talhões']]],
-  ['Sales Intelligence', [['/contatos', 'SYS/01', 'Contatos e contas'], ['/pipeline', 'SYS/03', 'Pipeline'], ['/listening', 'SYS/04', 'Social Listening'], ['/reunioes', 'SYS/06', 'Cadências e reuniões'], ['/broadcast', 'SYS/07', 'Broadcast']]],
-  ['Crédito agro', [['/consorcio', 'M1', 'Consórcio em Ondas'], ['/agro-sense', 'M2', 'Agro-Sense Score'], ['/agrotech', 'IA', 'Agrotech'], ['/faturamento', 'R$', 'Produtos e faturamento']]],
-  ['Plataforma', [['/integracoes', 'API', 'Integrações e webhooks'], ['/configuracoes', '', 'Configurações']]],
-];
-
-export function Nav({ name, org }: { name: string; org: string }) {
+export function Nav({ name, org, modulo }: { name: string; org: string; modulo: ModuloId }) {
   const p = usePathname();
   return (
-    <nav className="side" aria-label="Módulos">
-      <a href="/visao" className="brand nexo-brand" aria-label="nexo, ir para a visão geral"><NexoWordmark width={116} /><small>Sales Intelligence · Agro</small></a>
-      {GROUPS.map(([g, items]) => (
+    <nav className="side" aria-label={MODULOS[modulo].nome}>
+      <a href="/hub" className="brand nexo-brand" aria-label="nexo, ir para o hub de módulos"><NexoWordmark width={116} /></a>
+      <div className="mod"><ModuloSwitcher atual={modulo} /></div>
+      {MODULOS[modulo].menu.map(([g, items]) => (
         <div key={g} style={{ display: 'contents' }}>
           <div className="grp">{g}</div>
           {items.map(([href, code, label]) => (

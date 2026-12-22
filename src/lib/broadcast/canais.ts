@@ -1,3 +1,4 @@
+import type { TipoConta } from '../modulos';
 /**
  * Canais do Broadcast e seus limites (dez/2026). Nada aqui envia mensagem: é a regra que a simulação e o editor seguem.
  * Fontes: LinkedIn Help (convite 300, InMail 200/1.900, post 3.000, comentário 1.250, mensagem 8.000);
@@ -68,7 +69,7 @@ export const ORDEM_CANAIS: CanalId[] = ['whatsapp', 'rcs', 'email', 'li_convite'
 export const LIMITES = { convitesSemana: 100, inmailMes: 50, smsFallback: 160, waLivre: 4096, rcsSugestao: 25 };
 
 export type Contato = {
-  id: string; nome: string; cargo: string | null; empresa: string; contaId: string; tipo: 'produtor' | 'instituicao';
+  id: string; nome: string; cargo: string | null; empresa: string; contaId: string; tipo: TipoConta;
   municipio: string | null; uf: string | null; cultura: string | null; areaHa: number | null; etapa: string | null;
   email: string | null; telefone: string | null; whatsappOptIn: boolean; optOut: boolean;
   /** Opt-in de SMS/RCS registrado: exigido para o disparo real. */ smsOptIn?: boolean;
