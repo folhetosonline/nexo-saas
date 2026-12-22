@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "publicar": false } },
   "crons": [
     { "path": "/api/cron/listening", "schedule": "0 9 * * *" },
     { "path": "/api/cron/dados-publicos", "schedule": "30 5 * * *" },
