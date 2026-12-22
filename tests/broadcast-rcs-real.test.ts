@@ -14,11 +14,11 @@ describe('RCS real (Twilio)', () => {
   it('numera as variáveis e reaproveita o mesmo número', () => {
     const { nomes, conteudo } = montarConteudo(passo, 'https://app.exemplo');
     expect(nomes).toEqual(['primeiro_nome', 'area', 'cultura', 'municipio']);
-    expect(conteudo.card.title).toBe('Consórcio para {{1}}');
-    expect(conteudo.card.body).toContain('{{4}}, {{1}}.');
-    expect(conteudo.card.body.endsWith(RCS_REAL.optout)).toBe(true);
-    expect(conteudo.card.media).toEqual(['https://app.exemplo/broadcast/silos.jpg']);
-    expect(conteudo.card.actions.map((a) => a.title)).toEqual(['Quero simular', 'Agora não']);
+    expect(conteudo.card!.title).toBe('Consórcio para {{1}}');
+    expect(conteudo.card!.body).toContain('{{4}}, {{1}}.');
+    expect(conteudo.card!.body.endsWith(RCS_REAL.optout)).toBe(true);
+    expect(conteudo.card!.media).toEqual(['https://app.exemplo/broadcast/silos.jpg']);
+    expect(conteudo.card!.actions.map((a) => a.title)).toEqual(['Quero simular', 'Agora não']);
     expect(valoresPara(nomes, c, 'Ana')).toEqual({ 1: 'Carla', 2: '1.138 ha', 3: 'soja', 4: 'Sorriso' });
   });
   it('SMS de reserva cabe em 160 e leva o PARE', () => {
@@ -29,7 +29,7 @@ describe('RCS real (Twilio)', () => {
     expect(conteudo.sms).not.toMatch(/\{\{[^}]*$/);
   });
   it('vídeo usa o mp4 e carrossel é recusado', () => {
-    expect(montarConteudo({ ...passo, formato: 'midia', midia: 'frota' }, 'https://a.b').conteudo.card.media).toEqual(['https://a.b/broadcast/frota.mp4']);
+    expect(montarConteudo({ ...passo, formato: 'midia', midia: 'frota' }, 'https://a.b').conteudo.card!.media).toEqual(['https://a.b/broadcast/frota.mp4']);
     expect(errosEnvioReal({ ...passo, formato: 'carrossel' }).length).toBeGreaterThan(0);
     expect(errosEnvioReal({ ...passo, botoes: 'Uma sugestão comprida demais' })[0]).toMatch(/20/);
     expect(errosEnvioReal(passo)).toEqual([]);

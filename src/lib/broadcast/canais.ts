@@ -88,7 +88,7 @@ export function preencher(t: string, c: Contato, vendedor = 'Equipe NEXO') {
 
 export type Formato = 'texto' | 'midia' | 'carrossel';
 export type Card = { titulo?: string; texto: string; midia: string; botoes?: string };
-export type Passo = { id: string; dia: number; canal: CanalId; condicao: Condicao; assunto?: string; titulo?: string; texto: string; botoes?: string; formato?: Formato; midia?: string; cards?: Card[] };
+export type Passo = { id: string; dia: number; canal: CanalId; condicao: Condicao; assunto?: string; titulo?: string; texto: string; botoes?: string; formato?: Formato; midia?: string; cards?: Card[]; /** Passo desligado: fica na régua, mas não simula nem envia. */ desligado?: boolean };
 
 /** Mídias de exemplo (vídeos curtos de 6 s gerados do próprio mapa, 640×360, sem áudio). */
 export const MIDIAS: Record<string, { nome: string; video: string; poster: string; dur: number }> = {

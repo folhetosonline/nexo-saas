@@ -111,8 +111,20 @@ export async function testarConexao(c: TwilioCfg) {
   return ms.friendly_name;
 }
 
+/**
+ * O Messaging Service tem um remetente RCS? Sem ele a Twilio aceita o card, mas entrega tudo como SMS (sem vídeo nem botões).
+ * null = a Twilio não respondeu, então não dá para afirmar.
+ */
+export async function temRemetenteRcs(c: TwilioCfg): Promise<boolean | null> {
+  try {
+    const r = await twilio<{ senders?: { sender?: string; sender_type?: string }[] }>(c, `https://messaging.twilio.com/v1/Services/${c.messagingServiceSid}/ChannelSenders?PageSize=50`, { method: 'GET' });
+    return Array.isArray(r.senders) ? r.senders.some((s) => /rcs/i.test(`${s.sender_type ?? ''} ${s.sender ?? ''}`)) : null;
+  } catch { return null; }
+}
+
 export type Conteudo = {
-  /** Corpo do card com {{1}}, {{2}}... */ card: { title?: string; body: string; media?: string[]; actions: { type: 'QUICK_REPLY'; title: string; id: string }[] };
+  /** Carrossel de cards, cada um com o seu vídeo. */ carousel?: { body: string; cards: { title?: string; body: string; media: string; actions: { type: 'QUICK_REPLY'; title: string; id: string }[] }[] };
+  /** Corpo do card com {{1}}, {{2}}... */ card?: { title?: string; body: string; media?: string[]; actions: { type: 'QUICK_REPLY'; title: string; id: string }[] };
   /** Texto do SMS de reserva com as mesmas variáveis. */ sms: string;
   variaveis: Record<string, string>;
 };
@@ -121,7 +133,7 @@ export type Conteudo = {
 export async function contentSid(orgId: string, c: TwilioCfg, hash: string, ct: Conteudo): Promise<string> {
   if (c.templates[hash]) return c.templates[hash];
   const r = await twilio<{ sid: string }>(c, 'https://content.twilio.com/v1/Content', {
-    json: { friendly_name: `nexo_rcs_${hash.slice(0, 12)}`, language: 'pt_BR', variables: ct.variaveis, types: { 'twilio/card': ct.card, 'twilio/text': { body: ct.sms } } },
+    json: { friendly_name: `nexo_rcs_${hash.slice(0, 12)}`, language: 'pt_BR', variables: ct.variaveis, types: { ...(ct.carousel ? { 'twilio/carousel': ct.carousel } : { 'twilio/card': ct.card }), 'twilio/text': { body: ct.sms } } },
   });
   const templates = { ...c.templates, [hash]: r.sid };
   c.templates = templates;

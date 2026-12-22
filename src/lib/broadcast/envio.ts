@@ -1,4 +1,11 @@
-import { MIDIAS, preencher, type Contato, type Passo } from './canais';
+import { MIDIAS, preencher, type Card, type Contato, type Passo } from './canais';
+
+type Acao = { type: 'QUICK_REPLY'; title: string; id: string };
+type ConteudoRcs = {
+  card?: { title: string; body: string; media?: string[]; actions: Acao[] };
+  carousel?: { body: string; cards: { title?: string; body: string; media: string; actions: Acao[] }[] };
+  sms: string; variaveis: Record<string, string>;
+};
 
 /** Regras do envio real de RCS (Twilio): limites do twilio/card e do SMS de reserva. */
 export const RCS_REAL = { titulo: 200, corpo: 1600, botoes: 4, botao: 20, smsMax: 160, lote: 50, optout: 'Responda PARE para não receber.' };
@@ -20,11 +27,37 @@ function cortar(t: string, max: number) {
   return `${s.replace(/\s+\S*$/, '')}…`;
 }
 
+/** Limites do carrossel de RCS (twilio/carousel, o mais apertado; a Vonage aceita os mesmos valores). */
+export const RCS_CARROSSEL = { min: 2, max: 10, texto: 160, botoes: 2, botao: 25 };
+
+/** Passo que veio do navegador: só os campos conhecidos, como texto. */
+export function limparPasso(p: Passo): Passo {
+  return {
+    id: String(p.id ?? 'p'), dia: 0, canal: p.canal, condicao: 'todos', titulo: String(p.titulo ?? ''), texto: String(p.texto ?? ''), botoes: String(p.botoes ?? ''), formato: p.formato, midia: p.midia,
+    ...(Array.isArray(p.cards) ? { cards: p.cards.slice(0, 11).map((c) => ({ titulo: String(c?.titulo ?? ''), texto: String(c?.texto ?? ''), midia: String(c?.midia ?? ''), botoes: String(c?.botoes ?? '') })) } : {}),
+  };
+}
+
+/** No carrossel de RCS a mensagem de abertura é descartada, então a frase de descadastro vai no último card. */
+const textoCard = (cs: Card[], i: number) => (i === cs.length - 1 ? `${cs[i].texto.trim()} ${RCS_REAL.optout}` : cs[i].texto.trim());
+
 /** Erros que impedem o envio real deste passo (além da validação normal do editor). */
 export function errosEnvioReal(p: Passo): string[] {
   const e: string[] = [];
   if (p.canal !== 'rcs') e.push('Envio real só está ligado para passos de RCS.');
-  if (p.formato === 'carrossel') e.push('Envio real aceita “Card rico com imagem” ou “Card com vídeo”. O carrossel ainda é só simulação.');
+  if (p.formato === 'carrossel') {
+    const L = RCS_CARROSSEL, cs = p.cards ?? [];
+    if (cs.length < L.min || cs.length > L.max) e.push(`Carrossel: de ${L.min} a ${L.max} cards.`);
+    cs.forEach((c, i) => {
+      const n = (c.titulo ?? '').length + textoCard(cs, i).length, bs = botoesDe(c.botoes);
+      if (!c.texto.trim()) e.push(`Card ${i + 1}: texto vazio.`);
+      if (n > L.texto) e.push(`Card ${i + 1}: título e texto somam ${n} de ${L.texto} caracteres${i === cs.length - 1 ? ', já contando a frase de descadastro' : ''}.`);
+      if (!MIDIAS[c.midia]) e.push(`Card ${i + 1}: escolha o vídeo.`);
+      if (bs.length < 1 || bs.length > L.botoes) e.push(`Card ${i + 1}: precisa de 1 ou ${L.botoes} botões.`);
+      bs.forEach((b) => b.length > L.botao && e.push(`Card ${i + 1}: botão “${b}” passa de ${L.botao} caracteres.`));
+    });
+    return e;
+  }
   if (!(p.titulo ?? '').trim()) e.push('Título do card vazio.');
   if (!p.texto.trim()) e.push('Descrição do card vazia.');
   if ((p.titulo ?? '').length > RCS_REAL.titulo) e.push(`Título passa de ${RCS_REAL.titulo} caracteres.`);
@@ -35,22 +68,43 @@ export function errosEnvioReal(p: Passo): string[] {
   return e;
 }
 
+/** SMS não carrega vídeo: quando o passo tem vídeo, o SMS de reserva leva o link curto dele (/v/maquinario). */
+export function linkVideo(p: Passo, appUrl: string): string | null {
+  const id = p.formato === 'midia' ? p.midia : p.formato === 'carrossel' ? p.cards?.[0]?.midia : undefined;
+  return appUrl && id && MIDIAS[id] ? `${appUrl.replace(/\/$/, '')}/v/${id}` : null;
+}
+export function textoSms(p: Passo, appUrl: string, trocar: (t: string) => string) {
+  const link = linkVideo(p, appUrl), sufixo = `${link ? ` Video: ${link}` : ''} Resp. PARE p/ sair`;
+  const c0 = p.formato === 'carrossel' ? p.cards?.[0] : undefined, titulo = c0 ? c0.titulo : p.titulo, texto = c0 ? c0.texto : p.texto;
+  return `${cortar(trocar(`${titulo ? `${titulo}: ` : ''}${texto.replace(/\s+/g, ' ').trim()}`), RCS_REAL.smsMax - sufixo.length)}${sufixo}`;
+}
+
+/** Cards do carrossel com o endereço público do vídeo e a frase de descadastro no último. */
+export function cardsRcs(p: Passo, appUrl: string, trocar: (t: string) => string) {
+  const cs = p.cards ?? [], base = appUrl.replace(/\/$/, '');
+  return cs.map((c, i) => { const m = MIDIAS[c.midia] ?? MIDIAS.maquinario; return {
+    titulo: trocar(c.titulo ?? ''), texto: trocar(textoCard(cs, i)), video: `${base}${m.video}`, poster: `${base}${m.poster}`,
+    botoes: botoesDe(c.botoes).slice(0, RCS_CARROSSEL.botoes).map((b, k) => ({ id: `c${i + 1}b${k + 1}`, texto: b.slice(0, RCS_CARROSSEL.botao) })),
+  }; });
+}
+
 /**
- * Monta o Content Template: card RCS (título, descrição + frase de descadastro, mídia, sugestões) e o texto do SMS de reserva.
+ * Monta o Content Template: card ou carrossel RCS (título, descrição + frase de descadastro, mídia, sugestões) e o texto do SMS de reserva.
  * As variáveis {{primeiro_nome}} viram {{1}}, {{2}}... e os valores vão por contato.
  */
-export function montarConteudo(p: Passo, appUrl: string) {
+export function montarConteudo(p: Passo, appUrl: string): { nomes: string[]; conteudo: ConteudoRcs } {
   const nomes: string[] = [];
   const num = (t: string) => t.replace(VAR, (_, k: string) => { if (!nomes.includes(k)) nomes.push(k); return `{{${nomes.indexOf(k) + 1}}}`; });
+  const fim = (rico: Pick<ConteudoRcs, 'card' | 'carousel'>) => { const sms = textoSms(p, appUrl, num); return { nomes, conteudo: { ...rico, sms, variaveis: Object.fromEntries(nomes.map((k, i) => [String(i + 1), k])) } }; };
+  if (p.formato === 'carrossel') {
+    const cards = cardsRcs(p, appUrl, num).map((c) => ({ ...(c.titulo ? { title: c.titulo } : {}), body: c.texto, media: c.video, actions: c.botoes.map((b) => ({ type: 'QUICK_REPLY' as const, title: b.texto, id: b.id })) }));
+    return fim({ carousel: { body: num(p.texto.trim()) || 'NEXO', cards } });
+  }
   const titulo = num(p.titulo ?? ''), corpo = num(`${p.texto.trim()}\n\n${RCS_REAL.optout}`);
   const m = MIDIAS[p.midia ?? 'maquinario'] ?? MIDIAS.maquinario;
   const media = appUrl ? [`${appUrl.replace(/\/$/, '')}${p.formato === 'midia' ? m.video : m.poster}`] : undefined;
   const actions = botoesDe(p.botoes).slice(0, RCS_REAL.botoes).map((b, i) => ({ type: 'QUICK_REPLY' as const, title: b.slice(0, RCS_REAL.botao), id: `b${i + 1}` }));
-  const sufixo = ' Resp. PARE p/ sair';
-  const sms = `${cortar(num(`${p.titulo ?? ''}: ${p.texto.replace(/\s+/g, ' ').trim()}`), RCS_REAL.smsMax - sufixo.length)}${sufixo}`;
-  const variaveis = Object.fromEntries(nomes.map((k, i) => [String(i + 1), k]));
-  const card = { title: titulo, body: corpo, ...(media ? { media } : {}), actions };
-  return { nomes, conteudo: { card, sms, variaveis } };
+  return fim({ card: { title: titulo, body: corpo, ...(media ? { media } : {}), actions } });
 }
 
 /** Valores das variáveis para um contato, na ordem {{1}}, {{2}}... */

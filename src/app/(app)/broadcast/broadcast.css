@@ -96,3 +96,17 @@ button.bc-sug{all:unset;cursor:pointer;border:1px solid #4C8BF5;color:#8fb4ff;bo
 .bc .bc-custo, .bc .bc-custo-box { margin-top: 8px; }
 .bc .bc-custo-box { padding: 10px; border: 1px solid var(--line, #2a2f2c); border-radius: 8px; font-size: 13px; }
 .bc .bc-wa-previa { margin: 8px 0; padding: 10px; border-radius: 8px; background: rgba(37, 211, 102, .08); border: 1px solid rgba(37, 211, 102, .35); }
+
+.bc .bc-passos li { display: flex; gap: 6px; align-items: center; }
+.bc .bc-passos li .bc-passo { flex: 1; min-width: 0; width: auto; }
+.bc .bc-passos li.bc-off .bc-passo { opacity: .55; border-style: dashed; }
+.bc .bc-chave { display: inline-flex; }
+.bc .bc-chave button:first-child { border-radius: 8px 0 0 8px; }
+.bc .bc-chave button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.bc .bc-teste { display: grid; gap: 8px; }
+.bc .bc-teste .row + .row { margin-top: 6px; }
+.bc .bc-teste input { flex: 1; min-width: 110px; }
+.bc .bc-teste input.bc-uf { flex: 0 0 60px; min-width: 60px; }
+.bc .bc-passos li > button.sm { padding: 0 8px; font-size: 12px; }
+.bc .bc-confirma .f select, .bc .bc-confirma .f input { width: 100%; }
+.bc .bc-real table td { overflow-wrap: anywhere; }

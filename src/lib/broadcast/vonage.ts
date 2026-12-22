@@ -5,7 +5,7 @@ import { SignJWT, importPKCS8 } from 'jose';
 import { db, schema } from '@/db';
 import { decrypt } from '@/lib/crypto';
 import { MIDIAS, preencher, type Contato, type Passo } from './canais';
-import { RCS_REAL } from './envio';
+import { RCS_REAL, cardsRcs, textoSms } from './envio';
 import { e164 } from './twilio';
 import { lerValor } from './rotas';
 import { chaveRetorno } from './retorno';
@@ -116,10 +116,8 @@ export function montarVonage(p: Passo, ct: Contato, vendedor: string, appUrl: st
   const m = MIDIAS[p.midia ?? 'maquinario'] ?? MIDIAS.maquinario;
   const media = appUrl ? `${appUrl.replace(/\/$/, '')}${p.formato === 'midia' ? m.video : m.poster}` : undefined;
   const sugestoes = (p.botoes ?? '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4).map((b, i) => ({ type: 'reply', text: b.slice(0, 25), postback_data: `b${i + 1}` }));
-  const sufixo = ' Resp. PARE p/ sair';
-  const corpoSms = `${titulo}: ${f(p.texto).replace(/\s+/g, ' ').trim()}`;
-  const sms = `${corpoSms.length > RCS_REAL.smsMax - sufixo.length ? `${corpoSms.slice(0, RCS_REAL.smsMax - sufixo.length - 1).replace(/\s+\S*$/, '')}…` : corpoSms}${sufixo}`;
-  return { titulo, texto, media, sugestoes, sms };
+  const cards = p.formato === 'carrossel' ? cardsRcs(p, appUrl, f).map((x) => ({ title: x.titulo || 'NEXO', text: x.texto, media_url: x.video, thumbnail_url: x.poster, media_height: 'MEDIUM', media_force_refresh: false, suggestions: x.botoes.map((b) => ({ type: 'reply', text: b.texto, postback_data: b.id })) })) : undefined;
+  return { titulo, texto, media, sugestoes, sms: textoSms(p, appUrl, f), ...(cards ? { cards } : {}) };
 }
 
 /** Um envio: card RCS e, se o aparelho não tiver RCS ou a mensagem falhar, SMS (failover). Sem retry automático. */
@@ -132,7 +130,7 @@ export async function enviarVonage(c: VonageCfg, p: { to: string; msg: ReturnTyp
   }
   const card = { title: p.msg.titulo, text: p.msg.texto, ...(p.msg.media ? { media_url: p.msg.media, media_height: 'MEDIUM', media_force_refresh: false } : {}), ...(p.msg.sugestoes.length ? { suggestions: p.msg.sugestoes } : {}) };
   const corpo = {
-    to, from: c.agentId, channel: 'rcs', message_type: p.msg.media ? 'card' : 'text', ...(p.msg.media ? { card } : { text: `${p.msg.titulo}\n\n${p.msg.texto}`, ...(p.msg.sugestoes.length ? { suggestions: p.msg.sugestoes } : {}) }),
+    to, from: c.agentId, channel: 'rcs', ...(p.msg.cards ? { message_type: 'carousel', carousel: { cards: p.msg.cards }, rcs: { card_width: 'MEDIUM' } } : { message_type: p.msg.media ? 'card' : 'text', ...(p.msg.media ? { card } : { text: `${p.msg.titulo}\n\n${p.msg.texto}`, ...(p.msg.sugestoes.length ? { suggestions: p.msg.sugestoes } : {}) }) }),
     client_ref: p.ref.slice(0, 100), webhook_url: p.webhookUrl, ttl: 86400,
     ...(c.smsFrom ? { failover: [{ to, from: c.smsFrom, channel: 'sms', message_type: 'text', text: p.msg.sms, client_ref: p.ref.slice(0, 100), webhook_url: p.webhookUrl }] } : {}),
   };

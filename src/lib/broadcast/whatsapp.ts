@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { decrypt, safeEqual } from '@/lib/crypto';
 import { e164 } from './twilio';
+import { MIDIAS, type Card, type Formato } from './canais';
 import { lerValor } from './rotas';
 import { chaveRetorno } from './retorno';
 
@@ -84,7 +85,7 @@ export async function testarWa(c: WaCfg) {
 
 /* ---------- Templates ---------- */
 export type Botao = { type: string; text: string; url?: string };
-export type Componente = { type: 'HEADER' | 'BODY' | 'FOOTER' | 'BUTTONS'; format?: string; text?: string; buttons?: Botao[] };
+export type Componente = { type: 'HEADER' | 'BODY' | 'FOOTER' | 'BUTTONS' | 'CAROUSEL'; format?: string; text?: string; buttons?: Botao[]; cards?: { components: Componente[] }[] };
 export type Template = { id: string; name: string; status: string; category: string; language: string; parameter_format?: 'NAMED' | 'POSITIONAL'; components: Componente[] };
 
 export async function listarTemplates(c: WaCfg): Promise<Template[]> {
@@ -92,51 +93,131 @@ export async function listarTemplates(c: WaCfg): Promise<Template[]> {
   return r.data ?? [];
 }
 
-/** Cria um template de texto (cabeçalho opcional, corpo com variáveis nomeadas, rodapé e respostas rápidas) para a Meta aprovar. */
-export async function criarTemplate(c: WaCfg, t: { nome: string; categoria: 'MARKETING' | 'UTILITY'; cabecalho?: string; corpo: string; rodape?: string; botoes: string[]; exemplos: Record<string, string> }) {
-  const nomes = [...new Set([...t.corpo.matchAll(/\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}/g)].map((m) => m[1]))];
-  const corpo = t.corpo.replace(/\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}/g, '{{$1}}');
-  const components: unknown[] = [];
-  if (t.cabecalho?.trim()) components.push({ type: 'HEADER', format: 'TEXT', text: t.cabecalho.trim().slice(0, 60) });
-  components.push({ type: 'BODY', text: corpo, ...(nomes.length ? { example: { body_text_named_params: nomes.map((n) => ({ param_name: n, example: t.exemplos[n] ?? n })) } } : {}) });
-  if (t.rodape?.trim()) components.push({ type: 'FOOTER', text: t.rodape.trim().slice(0, 60) });
-  if (t.botoes.length) components.push({ type: 'BUTTONS', buttons: t.botoes.slice(0, 10).map((b) => ({ type: 'QUICK_REPLY', text: b.slice(0, 25) })) });
-  return graph<{ id: string; status: string; category: string }>(c, `${c.wabaId}/message_templates`, { name: t.nome, language: 'pt_BR', category: t.categoria, parameter_format: 'NAMED', components });
+/** Lê um vídeo do próprio NEXO (só os de MIDIAS, nunca um endereço digitado). */
+async function lerVideo(midia: string, appUrl: string) {
+  const m = MIDIAS[midia];
+  if (!m) throw new Error('Escolha um dos vídeos do NEXO.');
+  const r = await fetch(`${appUrl.replace(/\/$/, '')}${m.video}`, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('video/')) throw new Error(`Não consegui abrir o vídeo “${m.nome}” (HTTP ${r.status}).`);
+  return { nome: `${midia}.mp4`, bytes: new Uint8Array(await r.arrayBuffer()) };
+}
+async function lerResposta<T>(res: Response): Promise<T> {
+  const body = await res.json().catch(() => ({})) as T & { error?: { message?: string; code?: number; error_user_msg?: string } };
+  if (!res.ok || body.error) { const code = body.error?.code ?? null; throw new WaErro(res.status, code, explicarErroWa(code, body.error?.error_user_msg ?? body.error?.message ?? `HTTP ${res.status}`)); }
+  return body;
 }
 
-/** Lacunas que o template pede: variáveis do corpo e do cabeçalho, mídia do cabeçalho e sufixo de botão de link. */
-export type Lacuna = { chave: string; onde: 'header' | 'body' | 'button'; nome: string; tipo: 'texto' | 'imagem' | 'video' | 'documento'; indice?: number };
-export function lacunas(t: Pick<Template, 'components'>): Lacuna[] {
-  const out: Lacuna[] = [];
-  const vars = (s?: string) => [...new Set([...(s ?? '').matchAll(/\{\{\s*([\w]+)\s*\}\}/g)].map((m) => m[1]))];
-  for (const c of t.components) {
-    if (c.type === 'HEADER') {
-      if (c.format && c.format !== 'TEXT' && c.format !== 'LOCATION') out.push({ chave: 'header:midia', onde: 'header', nome: 'mídia do cabeçalho', tipo: c.format === 'IMAGE' ? 'imagem' : c.format === 'VIDEO' ? 'video' : 'documento' });
-      else vars(c.text).forEach((n) => out.push({ chave: `header:${n}`, onde: 'header', nome: n, tipo: 'texto' }));
-    }
-    if (c.type === 'BODY') vars(c.text).forEach((n) => out.push({ chave: `body:${n}`, onde: 'body', nome: n, tipo: 'texto' }));
-    if (c.type === 'BUTTONS') (c.buttons ?? []).forEach((b, i) => { if (b.type === 'URL' && /\{\{/.test(b.url ?? '')) out.push({ chave: `button:${i}`, onde: 'button', nome: `fim do link do botão “${b.text}”`, tipo: 'texto', indice: i }); });
-  }
+/** Amostra do vídeo para a análise do template (Resumable Upload API): devolve o header_handle. */
+async function amostraVideo(c: WaCfg, midia: string, appUrl: string): Promise<string> {
+  const v = await lerVideo(midia, appUrl), app = await graph<{ id: string }>(c, 'app?fields=id');
+  const q = new URLSearchParams({ file_name: v.nome, file_length: String(v.bytes.length), file_type: 'video/mp4' });
+  const sessao = await lerResposta<{ id: string }>(await fetch(`${GRAPH}/${app.id}/uploads?${q}`, { method: 'POST', headers: { authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(20000) }));
+  const r = await lerResposta<{ h?: string }>(await fetch(`${GRAPH}/${sessao.id}`, { method: 'POST', headers: { authorization: `OAuth ${c.token}`, file_offset: '0' }, body: v.bytes, signal: AbortSignal.timeout(40000) }));
+  if (!r.h) throw new Error('A Meta não devolveu o código do vídeo de exemplo.');
+  return r.h;
+}
+
+/** Sobe um vídeo do NEXO para o número de envio e devolve o id da mídia (usado nos cards do carrossel). */
+export async function subirVideo(c: WaCfg, midia: string, appUrl: string): Promise<string> {
+  const v = await lerVideo(midia, appUrl), f = new FormData();
+  f.set('messaging_product', 'whatsapp'); f.set('type', 'video/mp4'); f.set('file', new Blob([v.bytes], { type: 'video/mp4' }), v.nome);
+  return (await lerResposta<{ id: string }>(await fetch(`${GRAPH}/${c.phoneNumberId}/media`, { method: 'POST', headers: { authorization: `Bearer ${c.token}` }, body: f, signal: AbortSignal.timeout(40000) }))).id;
+}
+
+export type NovoTemplate = { nome: string; categoria: 'MARKETING' | 'UTILITY'; cabecalho?: string; corpo: string; rodape?: string; botoes: string[]; exemplos: Record<string, string>; /** Vídeo no cabeçalho (chave de MIDIAS). */ video?: string; /** Carrossel: cada card com o seu vídeo. */ cards?: Card[] };
+const OPTOUT_WA = 'Responda PARE para não receber.';
+
+/** Erros do carrossel do WhatsApp que a Meta recusaria. */
+export function errosCarrossel(cards: Card[]): string[] {
+  const e: string[] = [], bts = cards.map((c) => (c.botoes ?? '').split('\n').map((b) => b.trim()).filter(Boolean));
+  if (cards.length < 2 || cards.length > 10) e.push('O carrossel precisa de 2 a 10 cards.');
+  cards.forEach((c, i) => {
+    if (!c.texto.trim()) e.push(`Card ${i + 1}: texto vazio.`);
+    if (c.texto.length > 160) e.push(`Card ${i + 1}: texto passa de 160 caracteres.`);
+    if (/\{\{/.test(c.texto)) e.push(`Card ${i + 1}: deixe as variáveis só no texto principal.`);
+    if (!MIDIAS[c.midia]) e.push(`Card ${i + 1}: escolha o vídeo.`);
+    if (bts[i].length < 1 || bts[i].length > 2) e.push(`Card ${i + 1}: precisa de 1 ou 2 botões.`);
+    bts[i].forEach((b) => b.length > 25 && e.push(`Card ${i + 1}: botão “${b}” passa de 25 caracteres.`));
+  });
+  if (new Set(bts.map((b) => b.length)).size > 1) e.push('Todos os cards precisam ter a mesma quantidade de botões.');
+  return e;
+}
+
+/** Componentes do template como a Meta espera. `amostras` traz o header_handle de cada vídeo usado. */
+export function componentesTemplate(t: NovoTemplate, amostras: Record<string, string> = {}) {
+  const nomes = [...new Set([...t.corpo.matchAll(/\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}/g)].map((m) => m[1]))];
+  const corpo = t.corpo.replace(/\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}/g, '{{$1}}');
+  const exemplo = nomes.length ? { example: { body_text_named_params: nomes.map((n) => ({ param_name: n, example: t.exemplos[n] ?? n })) } } : {};
+  const respostas = (bs: string[], max: number) => ({ type: 'BUTTONS', buttons: bs.slice(0, max).map((b) => ({ type: 'QUICK_REPLY', text: b.slice(0, 25) })) });
+  const video = (id: string) => ({ type: 'HEADER', format: 'VIDEO', example: { header_handle: [amostras[id]] } });
+  if (t.cards?.length) return [
+    // o carrossel não aceita rodapé: a frase de descadastro vai no texto principal
+    { type: 'BODY', text: /\bPARE\b/.test(corpo) ? corpo : `${corpo}\n\n${OPTOUT_WA}`, ...exemplo },
+    { type: 'CAROUSEL', cards: t.cards.map((c) => ({ components: [video(c.midia), { type: 'BODY', text: c.texto.trim() }, respostas((c.botoes ?? '').split('\n').map((b) => b.trim()).filter(Boolean), 2)] })) },
+  ];
+  const out: unknown[] = [];
+  if (t.video) out.push(video(t.video)); else if (t.cabecalho?.trim()) out.push({ type: 'HEADER', format: 'TEXT', text: t.cabecalho.trim().slice(0, 60) });
+  out.push({ type: 'BODY', text: corpo, ...exemplo });
+  if (t.rodape?.trim()) out.push({ type: 'FOOTER', text: t.rodape.trim().slice(0, 60) });
+  if (t.botoes.length) out.push(respostas(t.botoes, 10));
   return out;
 }
 
-/** Monta os componentes do envio a partir dos valores já preenchidos para o contato. */
+/** Cria o template (texto, vídeo no cabeçalho ou carrossel) para a Meta aprovar. */
+export async function criarTemplate(c: WaCfg, t: NovoTemplate, appUrl: string) {
+  const amostras: Record<string, string> = {};
+  for (const id of new Set(t.cards?.length ? t.cards.map((x) => x.midia) : t.video ? [t.video] : [])) amostras[id] = await amostraVideo(c, id, appUrl);
+  return graph<{ id: string; status: string; category: string }>(c, `${c.wabaId}/message_templates`, { name: t.nome, language: 'pt_BR', category: t.cards?.length ? 'MARKETING' : t.categoria, parameter_format: 'NAMED', components: componentesTemplate(t, amostras) });
+}
+
+/** O que o template carrega: carrossel, vídeo no cabeçalho ou só texto/imagem. */
+export const formatoTemplate = (t: Pick<Template, 'components'>): Formato =>
+  t.components.some((c) => c.type === 'CAROUSEL') ? 'carrossel' : t.components.some((c) => c.type === 'HEADER' && c.format === 'VIDEO') ? 'midia' : 'texto';
+
+/** Lacunas que o template pede: variáveis, mídia do cabeçalho (ou de cada card) e sufixo de botão de link. */
+export type Lacuna = { chave: string; onde: 'header' | 'body' | 'button'; nome: string; tipo: 'texto' | 'imagem' | 'video' | 'documento'; indice?: number; card?: number };
+export function lacunas(t: Pick<Template, 'components'>): Lacuna[] {
+  const vars = (s?: string) => [...new Set([...(s ?? '').matchAll(/\{\{\s*([\w]+)\s*\}\}/g)].map((m) => m[1]))];
+  const ler = (cs: Componente[], card?: number): Lacuna[] => {
+    const out: Lacuna[] = [], pre = card == null ? '' : `card${card}:`, k = card == null ? {} : { card }, noCard = card == null ? '' : ` do card ${card + 1}`;
+    for (const c of cs) {
+      if (c.type === 'HEADER') {
+        if (c.format && c.format !== 'TEXT' && c.format !== 'LOCATION') out.push({ chave: `${pre}header:midia`, onde: 'header', nome: card == null ? 'mídia do cabeçalho' : `mídia${noCard}`, tipo: c.format === 'IMAGE' ? 'imagem' : c.format === 'VIDEO' ? 'video' : 'documento', ...k });
+        else vars(c.text).forEach((n) => out.push({ chave: `${pre}header:${n}`, onde: 'header', nome: n, tipo: 'texto', ...k }));
+      }
+      if (c.type === 'BODY') vars(c.text).forEach((n) => out.push({ chave: `${pre}body:${n}`, onde: 'body', nome: n, tipo: 'texto', ...k }));
+      if (c.type === 'BUTTONS') (c.buttons ?? []).forEach((b, i) => { if (b.type === 'URL' && /\{\{/.test(b.url ?? '')) out.push({ chave: `${pre}button:${i}`, onde: 'button', nome: `fim do link do botão “${b.text}”${noCard}`, tipo: 'texto', indice: i, ...k }); });
+      if (c.type === 'CAROUSEL') (c.cards ?? []).forEach((cd, i) => out.push(...ler(cd.components, i)));
+    }
+    return out;
+  };
+  return ler(t.components);
+}
+
+/** Monta os componentes do envio a partir dos valores já preenchidos para o contato. Mídia: link público ou "id:123" (já enviada à Meta). */
 export function componentesEnvio(t: Pick<Template, 'components' | 'parameter_format'>, valores: Record<string, string>) {
-  const ls = lacunas(t), nomeado = t.parameter_format === 'NAMED';
+  const todas = lacunas(t), nomeado = t.parameter_format === 'NAMED';
   const txt = (l: Lacuna) => ({ type: 'text', ...(nomeado ? { parameter_name: l.nome } : {}), text: (valores[l.chave] ?? '').slice(0, 1024) || '-' });
-  const out: unknown[] = [];
-  const h = ls.filter((l) => l.onde === 'header');
-  if (h.length) out.push({ type: 'header', parameters: h.map((l) => l.tipo === 'texto' ? txt(l) : { type: l.tipo === 'imagem' ? 'image' : l.tipo === 'video' ? 'video' : 'document', [l.tipo === 'imagem' ? 'image' : l.tipo === 'video' ? 'video' : 'document']: { link: valores[l.chave] } }) });
-  const b = ls.filter((l) => l.onde === 'body');
-  if (b.length) out.push({ type: 'body', parameters: b.map(txt) });
-  ls.filter((l) => l.onde === 'button').forEach((l) => out.push({ type: 'button', sub_type: 'url', index: String(l.indice), parameters: [{ type: 'text', text: (valores[l.chave] ?? '').slice(0, 200) }] }));
+  const midia = (l: Lacuna) => { const tipo = l.tipo === 'imagem' ? 'image' : l.tipo === 'video' ? 'video' : 'document', v = valores[l.chave] ?? ''; return { type: tipo, [tipo]: v.startsWith('id:') ? { id: v.slice(3) } : { link: v } }; };
+  const montar = (ls: Lacuna[]) => {
+    const out: unknown[] = [], h = ls.filter((l) => l.onde === 'header'), b = ls.filter((l) => l.onde === 'body');
+    if (h.length) out.push({ type: 'header', parameters: h.map((l) => l.tipo === 'texto' ? txt(l) : midia(l)) });
+    if (b.length) out.push({ type: 'body', parameters: b.map(txt) });
+    ls.filter((l) => l.onde === 'button').forEach((l) => out.push({ type: 'button', sub_type: 'url', index: String(l.indice), parameters: [{ type: 'text', text: (valores[l.chave] ?? '').slice(0, 200) }] }));
+    return out;
+  };
+  const out = montar(todas.filter((l) => l.card == null)), car = t.components.find((c) => c.type === 'CAROUSEL');
+  if (car) out.push({ type: 'carousel', cards: (car.cards ?? []).map((cd, i) => ({ card_index: i, components: [
+    ...montar(todas.filter((l) => l.card === i)),
+    ...(cd.components.find((x) => x.type === 'BUTTONS')?.buttons ?? []).flatMap((b, j) => b.type === 'QUICK_REPLY' ? [{ type: 'button', sub_type: 'quick_reply', index: String(j), parameters: [{ type: 'payload', payload: b.text }] }] : []),
+  ] })) });
   return out;
 }
 
 /** Texto do template com os valores no lugar (para a prévia e o histórico). */
 export function textoTemplate(t: Pick<Template, 'components'>, valores: Record<string, string>) {
   const sub = (onde: string, s?: string) => (s ?? '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, n) => valores[`${onde}:${n}`] ?? `{{${n}}}`);
-  return t.components.filter((c) => c.type !== 'BUTTONS').map((c) => sub(c.type.toLowerCase(), c.text)).filter(Boolean).join('\n\n');
+  return t.components.flatMap((c) => c.type === 'BUTTONS' ? [] : c.type === 'CAROUSEL' ? (c.cards ?? []).map((cd, i) => sub(`card${i}:body`, cd.components.find((x) => x.type === 'BODY')?.text)) : [sub(c.type.toLowerCase(), c.text)]).filter(Boolean).join('\n\n');
 }
 
 export async function enviarTemplate(c: WaCfg, p: { to: string; nome: string; idioma: string; componentes: unknown[] }) {

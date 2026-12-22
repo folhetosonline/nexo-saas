@@ -1,0 +1,218 @@
+[
+  {
+    "nome": "nexo_agro_apresentacao",
+    "categoria": "MARKETING",
+    "modulo": "agro",
+    "idioma": "pt_BR",
+    "cabecalho": "",
+    "corpo": "Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO.\n\nTrabalhamos com consórcio para produtores rurais que querem trocar máquinas, renovar a frota ou construir silos. A garantia é o próprio bem, sem hipoteca da fazenda.\n\nPosso enviar uma simulação para a sua propriedade em {{municipio}}?",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Quero simular",
+      "Falar com consultor",
+      "Agora não"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "vendedor": "Ana",
+      "municipio": "Sorriso"
+    },
+    "videoSugerido": "maquinario"
+  },
+  {
+    "nome": "nexo_agro_maquinas",
+    "categoria": "MARKETING",
+    "modulo": "agro",
+    "idioma": "pt_BR",
+    "cabecalho": "Máquina nova para a próxima safra",
+    "corpo": "Olá, {{primeiro_nome}}. Uma carta de crédito de R$ 1 milhão para trator ou colheitadeira, em 100 meses, tem parcela estimada de R$ 11.800.\n\nConsórcio não tem juros. O valor já inclui a taxa de administração de 16% e o fundo de reserva de 2%, e a parcela é reajustada conforme o contrato. O crédito é liberado após a contemplação, por sorteio ou lance.\n\nQuer ver a conta para {{empresa}}?",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Quero simular",
+      "Falar com consultor",
+      "Agora não"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "empresa": "Fazenda Boa Vereda"
+    },
+    "videoSugerido": "maquinario"
+  },
+  {
+    "nome": "nexo_agro_silos",
+    "categoria": "MARKETING",
+    "modulo": "agro",
+    "idioma": "pt_BR",
+    "cabecalho": "Silo próprio para guardar a safra",
+    "corpo": "Olá, {{primeiro_nome}}. Com silo próprio, você guarda a colheita e escolhe a hora de vender.\n\nA NEXO trabalha com carta de consórcio para silos e armazéns, sem juros e com taxa de administração. O crédito é liberado após a contemplação, por sorteio ou lance.\n\nQuer uma simulação para {{empresa}}?",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Quero simular",
+      "Falar com consultor",
+      "Agora não"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "empresa": "Fazenda Boa Vereda"
+    },
+    "videoSugerido": "silos"
+  },
+  {
+    "nome": "nexo_agro_frota",
+    "categoria": "MARKETING",
+    "modulo": "agro",
+    "idioma": "pt_BR",
+    "cabecalho": "Caminhões para escoar a colheita",
+    "corpo": "Olá, {{primeiro_nome}}. Quem tem caminhão próprio depende menos de frete na hora da colheita.\n\nA NEXO trabalha com carta de consórcio para caminhões e implementos, sem juros e com taxa de administração. O crédito é liberado após a contemplação, por sorteio ou lance.\n\nQuer uma simulação para {{empresa}}?",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Quero simular",
+      "Falar com consultor",
+      "Agora não"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "empresa": "Fazenda Boa Vereda"
+    },
+    "videoSugerido": "frota"
+  },
+  {
+    "nome": "nexo_agrosense_demonstracao",
+    "categoria": "MARKETING",
+    "modulo": "agro",
+    "idioma": "pt_BR",
+    "cabecalho": "Risco da carteira rural por região",
+    "corpo": "Olá, {{primeiro_nome}}. Aqui é {{vendedor}}, da NEXO.\n\nO Agro-Sense reúne dados de satélite, clima, endividamento e processos judiciais em um score de risco. Ele apoia a análise da carteira rural de {{empresa}} e não substitui a decisão de crédito.\n\nFaz sentido uma demonstração de 20 minutos?",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Quero ver",
+      "Falar com consultor",
+      "Agora não"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "vendedor": "Ana",
+      "empresa": "Cooperativa Exemplo"
+    },
+    "videoSugerido": null
+  },
+  {
+    "nome": "nexo_retail_apresentacao",
+    "categoria": "MARKETING",
+    "modulo": "retail",
+    "idioma": "pt_BR",
+    "cabecalho": "",
+    "corpo": "Olá, {{primeiro_nome}}. Aqui é {{vendedor}}, da NEXO.\n\nReunimos em uma só base as empresas, os decisores e os sinais de mercado do varejo e da indústria. Assim, o time comercial sabe quem procurar primeiro.\n\nVocê cuida da área comercial em {{empresa}}?",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Sim, sou eu",
+      "Falar com outra pessoa",
+      "Agora não"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "vendedor": "Ana",
+      "empresa": "Rede Exemplo"
+    },
+    "videoSugerido": null
+  },
+  {
+    "nome": "nexo_hcp_apresentacao",
+    "categoria": "MARKETING",
+    "modulo": "hcp",
+    "idioma": "pt_BR",
+    "cabecalho": "",
+    "corpo": "Olá, {{primeiro_nome}}. Aqui é {{vendedor}}, da NEXO.\n\nConversamos com profissionais e gestores de saúde para entender como escolhem fornecedores e parceiros. São 15 minutos, fora do horário de atendimento, sem tratar de pacientes nem de medicamentos.\n\nPodemos marcar uma conversa?",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Podemos marcar",
+      "Indicar outra pessoa",
+      "Agora não"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "vendedor": "Ana"
+    },
+    "videoSugerido": null
+  },
+  {
+    "nome": "nexo_retomada_contato",
+    "categoria": "MARKETING",
+    "modulo": "todos",
+    "idioma": "pt_BR",
+    "cabecalho": "",
+    "corpo": "Olá, {{primeiro_nome}}. Aqui é {{vendedor}}, da NEXO. Já conversamos antes, e não quero insistir fora de hora.\n\nO assunto ainda interessa para {{empresa}}, ou prefere que eu volte no próximo trimestre?",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Ainda interessa",
+      "Próximo trimestre",
+      "Não tenho interesse"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "vendedor": "Ana",
+      "empresa": "Fazenda Boa Vereda"
+    },
+    "videoSugerido": null
+  },
+  {
+    "nome": "nexo_simulacao_pronta",
+    "categoria": "UTILITY",
+    "modulo": "agro",
+    "idioma": "pt_BR",
+    "cabecalho": "Sua simulação está pronta",
+    "corpo": "Olá, {{primeiro_nome}}. A simulação de consórcio que você pediu está pronta.\n\nBem: {{bem}}\nValor da carta: {{valor_carta}}\nPrazo: {{prazo}}\n\nToque no botão abaixo para receber o arquivo nesta conversa.",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Receber simulação"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "bem": "Colheitadeira",
+      "valor_carta": "R$ 1.000.000",
+      "prazo": "100 meses"
+    },
+    "videoSugerido": null
+  },
+  {
+    "nome": "nexo_reuniao_confirmacao",
+    "categoria": "UTILITY",
+    "modulo": "todos",
+    "idioma": "pt_BR",
+    "cabecalho": "Conversa marcada",
+    "corpo": "Olá, {{primeiro_nome}}. Sua conversa com {{vendedor}}, da NEXO, está marcada para {{data_reuniao}}, às {{hora_reuniao}}.\n\nConfirme ou peça outro horário pelos botões abaixo.",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Confirmar",
+      "Remarcar",
+      "Não vou poder"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "vendedor": "Ana",
+      "data_reuniao": "15/01/2027",
+      "hora_reuniao": "9h"
+    },
+    "videoSugerido": null
+  },
+  {
+    "nome": "nexo_reuniao_lembrete",
+    "categoria": "UTILITY",
+    "modulo": "todos",
+    "idioma": "pt_BR",
+    "cabecalho": "Lembrete da sua conversa",
+    "corpo": "Olá, {{primeiro_nome}}. Este é um lembrete da sua conversa com {{vendedor}}, da NEXO, em {{data_reuniao}}, às {{hora_reuniao}}.\n\nSe precisar mudar o horário, toque em Remarcar.",
+    "rodape": "Responda PARE para não receber.",
+    "botoes": [
+      "Confirmar",
+      "Remarcar"
+    ],
+    "exemplos": {
+      "primeiro_nome": "Carla",
+      "vendedor": "Ana",
+      "data_reuniao": "15/01/2027",
+      "hora_reuniao": "9h"
+    },
+    "videoSugerido": null
+  }
+]

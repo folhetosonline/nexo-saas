@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { LIMITES, MIDIAS, preencher, type Card, type Contato, type Passo } from '@/lib/broadcast/canais';
+import { MIDIAS, preencher, type Card, type Contato, type Passo } from '@/lib/broadcast/canais';
+import { textoSms } from '@/lib/broadcast/envio';
 import type { Fala } from '@/lib/broadcast/agente';
 import { perfilSimulado, type Msg } from '@/lib/broadcast/simulacao';
 
@@ -9,7 +10,9 @@ const Txt = ({ t }: { t: string }) => <>{t.split('\n').map((l, i) => <span key={
 const botoes = (b?: string) => (b ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
 
 /** Prévia fiel de cada canal, com as variáveis preenchidas para o contato escolhido. */
-export function Preview({ passo, c, vendedor, conversa }: { passo: Passo; c: Contato; vendedor: string; conversa: Msg[] | null }) {
+export function Preview({ passo, c, vendedor, conversa, diretrizes = '' }: { passo: Passo; c: Contato; vendedor: string; conversa: Msg[] | null; diretrizes?: string }) {
+  const [site, setSite] = useState('');
+  useEffect(() => setSite(window.location.origin), []);
   const f = (t?: string) => preencher(t ?? '', c, vendedor);
   const pf = perfilSimulado(c), empresa = c.empresa.replace(' (exemplo)', '');
   const [rcsPara, setRcsPara] = useState<string | null>(null), temRcs = pf.rcs || rcsPara === c.id;
@@ -17,7 +20,7 @@ export function Preview({ passo, c, vendedor, conversa }: { passo: Passo; c: Con
     case 'whatsapp': return (
       <div className="bc-phone wa">
         <div className="bc-ph-top"><span className="bc-av" style={{ background: '#0F7B6C' }}>N</span><div><b>NEXO Crédito Agro ✓</b><small>conta comercial oficial</small></div></div>
-        <Conversa key={`${passo.id}|${c.id}`} canal="whatsapp" c={c} vendedor={vendedor} seed={conversa}
+        <Conversa diretrizes={diretrizes} key={`${passo.id}|${c.id}`} canal="whatsapp" c={c} vendedor={vendedor} seed={conversa}
           abertura={(enviar) => (<>
             <div className="bc-chip">Hoje</div>
             {passo.formato === 'carrossel' ? (<>
@@ -38,7 +41,7 @@ export function Preview({ passo, c, vendedor, conversa }: { passo: Passo; c: Con
       <div className="bc-phone rcs">
         <div className="bc-ph-top"><span className="bc-av" style={{ background: '#1B5E3B' }}>N</span><div><b>NEXO Crédito Agro <span className="bc-ver">✔ verificado</span></b><small>RCS Business Messaging</small></div></div>
         {temRcs ? (
-          <Conversa key={`${passo.id}|${c.id}`} canal="rcs" c={c} vendedor={vendedor} seed={null}
+          <Conversa diretrizes={diretrizes} key={`${passo.id}|${c.id}`} canal="rcs" c={c} vendedor={vendedor} seed={null}
             rodape={pf.rcs ? undefined : 'Este aparelho não tem RCS: na régua real ele recebe o SMS. Prévia de como seria num aparelho com RCS.'}
             abertura={(enviar) => passo.formato === 'carrossel' ? <Carrossel cards={passo.cards ?? []} f={f} enviar={enviar} /> : (<>
               <div className="bc-card">
@@ -51,7 +54,7 @@ export function Preview({ passo, c, vendedor, conversa }: { passo: Passo; c: Con
         ) : (<>
           <div className="bc-ph-body">
             <div className="bc-chip">Aparelho sem RCS: fallback SMS</div>
-            <div className="bc-b out sms"><Txt t={f(`${passo.formato === 'carrossel' ? passo.cards?.[0]?.titulo ?? '' : passo.titulo ?? ''}: ${passo.formato === 'carrossel' ? passo.cards?.[0]?.texto ?? '' : passo.texto}`).slice(0, LIMITES.smsFallback - 22) + '… nexo.ag/s/x7'} /></div>
+            <div className="bc-b out sms"><Txt t={textoSms(passo, site, f)} /></div>
           </div>
           <div className="bc-ph-in">{c.telefone ? `Para ${c.telefone} · sem conversa rica no SMS` : 'Sem telefone: o passo é pulado'}
             {' '}<button type="button" className="bc-link" onClick={() => setRcsPara(c.id)}>ver num aparelho com RCS</button></div>
@@ -92,7 +95,7 @@ export function Preview({ passo, c, vendedor, conversa }: { passo: Passo; c: Con
     case 'li_messenger': return (
       <div className="bc-li msg">
         <div className="bc-li-h"><span className="bc-av">{ini(c.nome)}</span><div><b>{c.nome}</b><small>{pf.grau === 1 ? 'Conexão de 1º grau' : 'Ainda não é conexão: na régua real só recebe depois de aceitar o convite'}</small></div></div>
-        <Conversa key={`${passo.id}|${c.id}`} canal="li_messenger" c={c} vendedor={vendedor} seed={null} li
+        <Conversa diretrizes={diretrizes} key={`${passo.id}|${c.id}`} canal="li_messenger" c={c} vendedor={vendedor} seed={null} li
           abertura={() => (<><div className="bc-chip">Hoje</div><div className="bc-b out li"><Txt t={f(passo.texto)} /><span className="bc-meta">10:04</span></div></>)} />
       </div>);
     case 'li_inmail': return (
@@ -129,7 +132,7 @@ type Linha = Fala & { hora: string };
 const agora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 /** Conversa interativa no celular: você escreve como o contato e o agente (IA, ou regras sem chave) responde. Nada é enviado. */
-function Conversa({ canal, c, vendedor, seed, abertura, rodape, li = false }: { canal: 'whatsapp' | 'rcs' | 'li_messenger'; c: Contato; vendedor: string; seed: Msg[] | null; abertura: (enviar: (t: string) => void) => React.ReactNode; rodape?: string; li?: boolean }) {
+function Conversa({ diretrizes, canal, c, vendedor, seed, abertura, rodape, li = false }: { diretrizes: string; canal: 'whatsapp' | 'rcs' | 'li_messenger'; c: Contato; vendedor: string; seed: Msg[] | null; abertura: (enviar: (t: string) => void) => React.ReactNode; rodape?: string; li?: boolean }) {
   const [msgs, setMsgs] = useState<Linha[]>(() => (seed ?? []).map((m) => ({ de: m.de, texto: m.texto, hora: m.hora })));
   const [txt, setTxt] = useState(''), [ocupado, setOcupado] = useState(false), [fim, setFim] = useState(false), [fonte, setFonte] = useState<string | null>(null);
   const corpo = useRef<HTMLDivElement>(null);
@@ -139,7 +142,7 @@ function Conversa({ canal, c, vendedor, seed, abertura, rodape, li = false }: { 
     const hist = [...msgs, { de: 'contato' as const, texto, hora: agora() }];
     setMsgs(hist); setTxt(''); setOcupado(true);
     try {
-      const r = await fetch('/api/broadcast/agente', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ canal, contato: c, vendedor, historico: hist.map(({ de, texto: x }) => ({ de, texto: x })) }) });
+      const r = await fetch('/api/broadcast/agente', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ canal, contato: c, vendedor, diretrizes, historico: hist.map(({ de, texto: x }) => ({ de, texto: x })) }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error ?? `erro ${r.status}`);
       setMsgs((m) => [...m, ...(j.msgs as Fala[]).map((x) => ({ ...x, hora: agora() }))]); setFim(!!j.encerrado);
       setFonte(j.fonte === 'claude' ? 'IA (Claude)' : `agente por regras${j.erro ? ' · IA indisponível' : ''}`);

@@ -1,11 +1,12 @@
 import 'server-only';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, like } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import type { Contato } from './canais';
 import { ORDEM_ROTAS, ROTAS, type EstadoRota, type RotaId } from './rotas';
 import { carregarTwilio, diagnosticoTwilio, e164 } from './twilio';
 import { carregarVonage, diagnosticoVonage } from './vonage';
 import { carregarWa, diagnosticoWa } from './whatsapp';
+import { lerDestinatarios } from './teste';
 
 /** Estado de cada rota para a organização: chave (ligada) e se as credenciais estão completas. */
 export async function estadoRotas(orgId: string): Promise<EstadoRota[]> {
@@ -47,6 +48,47 @@ export async function elegiveisCanal(org: string, canal: 'rcs' | 'whatsapp', ids
 }
 
 export const contatoTeste = (to: string): Contato => ({ id: 'teste', nome: 'Teste NEXO', cargo: null, empresa: 'Fazenda Teste', contaId: '', tipo: 'produtor', municipio: 'Lucas do Rio Verde', uf: 'MT', cultura: 'Soja', areaHa: 1000, etapa: null, email: null, telefone: to, whatsappOptIn: true, optOut: false });
+
+/** Dos números digitados, quais são de contatos da base que pediram para sair deste canal (ou de contas com opt-out). */
+async function sairam(org: string, canal: 'rcs' | 'whatsapp', numeros: string[]) {
+  const rows = await db.select({ nome: schema.contacts.name, fone: schema.contacts.phone, conta: schema.contacts.accountId, optOut: schema.accounts.optOut, sms: schema.contacts.smsOptIn, fonte: schema.contacts.smsOptInSource, wa: schema.contacts.whatsappOptIn })
+    .from(schema.contacts).innerJoin(schema.accounts, eq(schema.contacts.accountId, schema.accounts.id)).where(eq(schema.contacts.orgId, org));
+  const fora = new Set<string>();
+  for (const r of rows) {
+    const to = e164(r.fone);
+    if (!to || !numeros.includes(to)) continue;
+    if (r.optOut || (!(canal === 'rcs' ? r.sms : r.wa) && r.fonte?.startsWith('pediu para sair')) || (canal === 'rcs' && !r.sms && r.fonte?.startsWith('opt-out'))) { fora.add(to); continue; }
+    if (canal === 'whatsapp' && !r.wa) {
+      // no WhatsApp a saída fica registrada na linha do tempo da conta: vale o último pedido
+      const [u] = await db.select({ body: schema.activities.body }).from(schema.activities)
+        .where(and(eq(schema.activities.orgId, org), eq(schema.activities.accountId, r.conta), or(like(schema.activities.body, `${r.nome} pediu para sair do WhatsApp%`), like(schema.activities.body, `${r.nome} pediu para voltar a receber WhatsApp%`))))
+        .orderBy(desc(schema.activities.at)).limit(1);
+      if (u?.body?.includes('pediu para sair')) fora.add(to);
+    }
+  }
+  return fora;
+}
+
+export type Alvo = { to: string; contato: Contato; accountId: string | null };
+/** Destinos do teste: lista digitada (nome e celular), um número só, ou os números salvos em Integrações. Nada disso vem da base. */
+export async function alvosTeste(org: string, canal: 'rcs' | 'whatsapp', b: { destinatarios?: unknown; numeroTeste?: string }, salvos: string[]): Promise<{ alvos: Alvo[]; erro: string | null }> {
+  let alvos: Alvo[];
+  if (b.destinatarios !== undefined) {
+    const r = lerDestinatarios(b.destinatarios, e164);
+    if (r.erro) return { alvos: [], erro: r.erro };
+    alvos = r.alvos.map((a) => ({ ...a, accountId: null }));
+  } else {
+    // número digitado na hora pelo próprio usuário vale como o consentimento dele para o teste
+    const digitado = b.numeroTeste ? e164(b.numeroTeste) : null;
+    if (b.numeroTeste && !digitado) return { alvos: [], erro: 'Número de teste inválido: precisa ser celular (DDD + 9 dígitos começando com 9), por exemplo (65) 99999-0000. Telefone fixo não recebe.' };
+    const nums = digitado ? [digitado] : salvos.slice(0, 5);
+    if (!nums.length) return { alvos: [], erro: 'Digite o número para o teste.' };
+    alvos = nums.map((to) => ({ to, accountId: null, contato: contatoTeste(to) }));
+  }
+  const fora = await sairam(org, canal, alvos.map((a) => a.to)), quem = alvos.filter((a) => fora.has(a.to));
+  if (quem.length) return { alvos: [], erro: `${quem.map((a) => a.contato.nome).join(', ')}: este número pediu para não receber mensagens. Para testar com ele, a pessoa precisa responder VOLTAR.` };
+  return { alvos, erro: null };
+}
 
 /** Resposta recebida (RCS/SMS pela Vonage ou WhatsApp): PARE tira o consentimento do canal, VOLTAR devolve, o resto vira atividade. */
 export async function registrarResposta(org: string, canal: 'rcs' | 'whatsapp', de: string, texto: string, acao: 'sair' | 'voltar' | null, rotulo: string) {

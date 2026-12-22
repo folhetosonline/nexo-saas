@@ -8,6 +8,8 @@ import { perfilSimulado, simular, type Simulacao } from '@/lib/broadcast/simulac
 import { Preview } from './preview';
 import { RotasRcs } from './rotas-rcs';
 import { EnvioWhatsapp } from './envio-whatsapp';
+import { TesteSemBase } from './teste-sem-base';
+import { contatoDigitado, preenchidos, type Destinatario } from '@/lib/broadcast/teste';
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 const n = (v: number) => v.toLocaleString('pt-BR');
@@ -21,8 +23,11 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
   const [tipo, setTipo] = useState<'' | TipoConta>(modulo === 'agro' ? 'produtor' : '');
   const [uf, setUf] = useState(''), [etapa, setEtapa] = useState(''), [q, setQ] = useState('');
   const ufs = useMemo(() => [...new Set(publico.map((c) => c.uf).filter(Boolean))].sort() as string[], [publico]);
-  const alvo = useMemo(() => publico.filter((c) => (!tipo || c.tipo === tipo) && (!uf || c.uf === uf) && (!etapa || c.etapa === etapa)
-    && (!q || `${c.nome} ${c.empresa} ${c.municipio} ${c.cultura}`.toLowerCase().includes(q.toLowerCase()))), [publico, tipo, uf, etapa, q]);
+  // teste sem a base: nomes e celulares digitados aqui, que não viram contato
+  const [semBase, setSemBase] = useState(false), [linhas, setLinhas] = useState<Destinatario[]>([{ nome: '', celular: '' }]), [diretrizes, setDiretrizes] = useState('');
+  const digitados = useMemo(() => (semBase ? preenchidos(linhas) : null), [semBase, linhas]);
+  const alvo = useMemo(() => digitados ? digitados.filter((d) => d.nome.trim()).map((d, i) => contatoDigitado(d, i)) : publico.filter((c) => (!tipo || c.tipo === tipo) && (!uf || c.uf === uf) && (!etapa || c.etapa === etapa)
+    && (!q || `${c.nome} ${c.empresa} ${c.municipio} ${c.cultura}`.toLowerCase().includes(q.toLowerCase()))), [publico, tipo, uf, etapa, q, digitados]);
   const cobertura = useMemo(() => {
     const at = alvo.filter((c) => !c.optOut), pf = at.map(perfilSimulado);
     return { ativos: at.length, optout: alvo.length - at.length, email: at.filter((c) => c.email).length, wa: at.filter((c) => c.telefone && c.whatsappOptIn).length, tel: at.filter((c) => c.telefone).length, rcs: pf.filter((p) => p.rcs).length, li: pf.filter((p) => p.linkedin).length, con: pf.filter((p) => p.grau === 1).length };
@@ -40,8 +45,9 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
   const passo = passos.find((p) => p.id === selPasso) ?? null;
   const amostra = alvo.slice(0, 200);
   const validacoes = useMemo(() => Object.fromEntries(passos.map((p) => [p.id, validar(p, amostra)])), [passos, amostra]);
-  const bloqueios = passos.filter((p) => validacoes[p.id]?.erros.length).length;
-  const contatoPrev = alvo.find((c) => c.id === selContato) ?? alvo.find((c) => !c.optOut) ?? publico[0];
+  const ligados = passos.filter((p) => !p.desligado);
+  const bloqueios = ligados.filter((p) => validacoes[p.id]?.erros.length).length;
+  const contatoPrev = alvo.find((c) => c.id === selContato) ?? alvo.find((c) => !c.optOut) ?? (semBase ? contatoDigitado({ nome: 'Contato de teste', celular: '' }, 0) : publico[0]);
 
   const carregar = (id: string) => {
     const r = REGUAS.find((x) => x.id === id), s = salvas.find((x) => x.id === id);
@@ -61,7 +67,12 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
     setPassos([...passos, base]); setSelPasso(id); setSim(null);
   };
   const remover = (id: string) => { setPassos(passos.filter((p) => p.id !== id)); if (selPasso === id) setSelPasso(null); setSim(null); };
-  const rodar = () => { const s = simular(passos, alvo, { vendedor, smsFallback }); setSim(s); setSelContato(s.porContato.find((x) => x.conversa)?.contato.id ?? s.porContato[0]?.contato.id ?? null); };
+  /** Liga ou desliga o canal inteiro: os passos ficam na régua, mas não simulam nem enviam enquanto desligados. */
+  const alternarCanal = (canal: CanalId) => {
+    const desligar = passos.some((p) => p.canal === canal && !p.desligado);
+    setPassos((ps) => ps.map((p) => (p.canal === canal ? { ...p, desligado: desligar } : p))); setSim(null);
+  };
+  const rodar = () => { const s = simular(ligados, alvo, { vendedor, smsFallback }); setSim(s); setSelContato(s.porContato.find((x) => x.conversa)?.contato.id ?? s.porContato[0]?.contato.id ?? null); };
 
   return (
     <div className="bc">
@@ -69,7 +80,11 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
 
       <div className="grid bc-top">
         <div className="card">
-          <h2>Público</h2>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+            <h2 style={{ margin: 0 }}>Público</h2>
+            <div className="row" style={{ gap: 6 }}>{([[false, 'Base de contatos'], [true, 'Teste sem a base']] as const).map(([v, t]) => <button key={t} className="sm" aria-pressed={semBase === v} style={semBase === v ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined} onClick={() => { setSemBase(v); setSim(null); setSelContato(null); }}>{t}</button>)}</div>
+          </div>
+          {semBase ? <TesteSemBase linhas={linhas} onLinhas={(l) => { setLinhas(l); setSim(null); }} diretrizes={diretrizes} onDiretrizes={setDiretrizes} passo={passo} podeEscrever={podeEnviar} onTexto={(t) => passo && up(passo.id, t)} /> : (<>
           <div className="row">
             <select value={tipo} onChange={(e) => { setTipo(e.target.value as typeof tipo); setSim(null); }} aria-label="Tipo de conta"><option value="">Todos os tipos</option>{MODULOS[modulo].tipos.map((t) => <option key={t} value={t}>{CATEGORIAS_CONTA[t].plural}</option>)}</select>
             <select value={uf} onChange={(e) => { setUf(e.target.value); setSim(null); }} aria-label="UF"><option value="">Todas as UFs</option>{ufs.map((u) => <option key={u}>{u}</option>)}</select>
@@ -85,6 +100,7 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
             <div><b>{n(cobertura.con)}</b><span>já conectados</span></div>
           </div>
           {cobertura.optout > 0 && <p className="note">{n(cobertura.optout)} conta(s) com opt-out ficam de fora de todas as réguas.</p>}
+          </>)}
         </div>
         <div className="card">
           <h2>Régua</h2>
@@ -99,7 +115,7 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
           <p className="muted" style={{ marginTop: 8 }}>{REGUAS.find((r) => r.nome === nome)?.descricao ?? `${passos.length} passos em ${passos.length ? Math.max(...passos.map((p) => p.dia)) + 1 : 0} dias.`}</p>
           <div className="row" style={{ marginTop: 6 }}>
             <label className="muted row" style={{ gap: 6 }}><input type="checkbox" checked={smsFallback} onChange={(e) => { setSmsFallback(e.target.checked); setSim(null); }} style={{ minHeight: 0 }} />Sem RCS no aparelho, enviar SMS</label>
-            <button className="pri" style={{ marginLeft: 'auto' }} disabled={!passos.length || !alvo.length || bloqueios > 0} onClick={rodar} title={bloqueios ? 'Corrija os passos marcados em vermelho' : undefined}>▶ Simular régua com {n(alvo.length)} contatos</button>
+            <button className="pri" style={{ marginLeft: 'auto' }} disabled={!ligados.length || !alvo.length || bloqueios > 0} onClick={rodar} title={bloqueios ? 'Corrija os passos marcados em vermelho' : undefined}>▶ Simular régua com {n(alvo.length)} contatos</button>
           </div>
           {bloqueios > 0 && <p className="rD" style={{ fontSize: 13, margin: '6px 0 0' }}>{bloqueios} passo(s) passam do limite do canal. Corrija para simular.</p>}
         </div>
@@ -110,26 +126,30 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
           <h2>Passos</h2>
           <ol>
             {[...passos].sort((a, b) => a.dia - b.dia).map((p) => { const c = CANAIS[p.canal], v = validacoes[p.id], r = sim?.porPasso.find((x) => x.passo === p.id); return (
-              <li key={p.id} className={p.id === selPasso ? 'on' : ''}>
+              <li key={p.id} className={`${p.id === selPasso ? 'on' : ''} ${p.desligado ? 'bc-off' : ''}`}>
                 <button className="bc-passo" onClick={() => setSelPasso(p.id)}>
                   <span className="bc-dia">D{p.dia}</span>
                   <span className="bc-canal" style={{ background: c.cor }}>{c.curto}</span>
-                  <span className="bc-cond">{CONDICOES[p.condicao]}</span>
-                  {v?.erros.length ? <span className="rD">●</span> : v?.avisos.length ? <span className="rC">●</span> : null}
+                  <span className="bc-cond">{p.desligado ? 'Desativado' : CONDICOES[p.condicao]}</span>
+                  {p.desligado ? null : v?.erros.length ? <span className="rD">●</span> : v?.avisos.length ? <span className="rC">●</span> : null}
                   {r && <span className="bc-mini">{n(r.enviados)} env · {n(r.respostas)} resp</span>}
                 </button>
+                <button className="sm" onClick={() => up(p.id, { desligado: !p.desligado })} aria-label={`${p.desligado ? 'Ativar' : 'Desativar'} passo D${p.dia} ${c.curto}`}>{p.desligado ? 'Ativar' : 'Desativar'}</button>
               </li>); })}
           </ol>
           <div className="bc-add">
-            <span className="note">Adicionar passo</span>
-            <div className="row">{ORDEM_CANAIS.map((id) => <button key={id} className="sm" onClick={() => add(id)}>+ {CANAIS[id].curto}</button>)}</div>
+            <span className="note">Canais da régua: clique para ativar ou desativar</span>
+            <div className="row">{ORDEM_CANAIS.map((id) => { const meus = passos.filter((p) => p.canal === id), on = meus.some((p) => !p.desligado), nomeC = CANAIS[id].curto; return !meus.length
+              ? <button key={id} className="sm" onClick={() => add(id)} aria-label={`Adicionar ${nomeC}`}>+ {nomeC}</button>
+              : <span key={id} className="bc-chave"><button className="sm" aria-pressed={on} title={on ? `Desativar ${nomeC}` : `Ativar ${nomeC}`} style={on ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined} onClick={() => alternarCanal(id)}>{on ? '✓' : '○'} {nomeC}</button><button className="sm" onClick={() => add(id)} aria-label={`Adicionar outro passo de ${nomeC}`} title={`Outro passo de ${nomeC}`}>+</button></span>; })}</div>
           </div>
         </div>
 
         <div className="card">
           {passo ? <Editor passo={passo} v={validacoes[passo.id]} amostra={contatoPrev} onChange={(p) => up(passo.id, p)} onRemove={() => remover(passo.id)} /> : <p className="muted">Escolha ou adicione um passo.</p>}
-          {passo?.canal === 'rcs' && <RotasRcs passo={passo} alvo={alvo} vendedor={vendedor} podeEnviar={podeEnviar} bloqueado={(validacoes[passo.id]?.erros.length ?? 0) > 0} />}
-          {passo?.canal === 'whatsapp' && <EnvioWhatsapp passo={passo} alvo={alvo} vendedor={vendedor} podeEnviar={podeEnviar} />}
+          {passo?.desligado && <p className="rC note" style={{ marginTop: 14 }}>Passo desativado: não entra na simulação nem no envio. <button type="button" className="bc-link" onClick={() => up(passo.id, { desligado: false })}>Ativar de novo</button></p>}
+          {passo?.canal === 'rcs' && !passo.desligado && <RotasRcs digitados={digitados} passo={passo} alvo={alvo} vendedor={vendedor} podeEnviar={podeEnviar} bloqueado={(validacoes[passo.id]?.erros.length ?? 0) > 0} />}
+          {passo?.canal === 'whatsapp' && !passo.desligado && <EnvioWhatsapp modulo={modulo} digitados={digitados} passo={passo} alvo={alvo} vendedor={vendedor} podeEnviar={podeEnviar} />}
         </div>
 
         <div className="card bc-prev-card">
@@ -139,7 +159,7 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
               {alvo.slice(0, 300).map((c) => <option key={c.id} value={c.id}>{c.nome}{c.nome !== c.empresa ? ` · ${c.empresa}` : ''}</option>)}
             </select>
           </div>
-          {passo && contatoPrev ? <Preview passo={passo} c={contatoPrev} vendedor={vendedor} conversa={sim?.porContato.find((x) => x.contato.id === contatoPrev.id)?.conversa ?? null} /> : <p className="muted">Sem contato no público.</p>}
+          {passo && contatoPrev ? <Preview diretrizes={semBase ? diretrizes : ''} passo={passo} c={contatoPrev} vendedor={vendedor} conversa={sim?.porContato.find((x) => x.contato.id === contatoPrev.id)?.conversa ?? null} /> : <p className="muted">Sem contato no público.</p>}
         </div>
       </div>
 

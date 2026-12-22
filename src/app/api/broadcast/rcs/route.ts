@@ -5,8 +5,10 @@ import { db, schema } from '@/db';
 import { getSession } from '@/lib/auth';
 import { sha256 } from '@/lib/crypto';
 import { validar, type Contato, type Passo } from '@/lib/broadcast/canais';
-import { RCS_REAL, errosEnvioReal, montarConteudo, valoresPara } from '@/lib/broadcast/envio';
-import { CONECTOR, TwilioErro, carregarTwilio, sufixoRetorno, contentSid, e164, enviarMensagem, mascarar } from '@/lib/broadcast/twilio';
+import { RCS_REAL, errosEnvioReal, limparPasso, montarConteudo, valoresPara } from '@/lib/broadcast/envio';
+import { CONECTOR, TwilioErro, carregarTwilio, sufixoRetorno, contentSid, e164, enviarMensagem, mascarar, temRemetenteRcs } from '@/lib/broadcast/twilio';
+import { alvosTeste, type Alvo } from '@/lib/broadcast/rotas-estado';
+import { ehDigitado } from '@/lib/broadcast/teste';
 
 export const maxDuration = 60;
 const PODE = ['admin', 'sdr'];
@@ -29,12 +31,13 @@ export async function GET() {
   const s = await getSession();
   if (!s) return NextResponse.json({ error: 'sem sessão' }, { status: 401 });
   const cfg = await carregarTwilio(s.org).catch(() => null);
-  const [lista, ultimos] = await Promise.all([
+  const [lista, remetenteRcs, ultimos] = await Promise.all([
     elegiveis(s.org),
+    cfg ? temRemetenteRcs(cfg) : null,
     db.select().from(schema.broadcastMessages).where(eq(schema.broadcastMessages.orgId, s.org)).orderBy(desc(schema.broadcastMessages.createdAt)).limit(20),
   ]);
   return NextResponse.json({
-    configurado: !!cfg, appUrl: !!appUrl(), podeEnviar: PODE.includes(s.role),
+    configurado: !!cfg, appUrl: !!appUrl(), remetenteRcs, podeEnviar: PODE.includes(s.role),
     testes: cfg?.testNumbers.map(mascarar) ?? [],
     elegiveis: lista.map((x) => ({ id: x.contato.id, nome: x.contato.nome, empresa: x.contato.empresa, para: mascarar(x.to) })),
     ultimos: ultimos.map((m) => ({ id: m.id, para: mascarar(m.to), teste: m.teste, status: m.status, canal: m.canal, erro: m.error, quando: m.createdAt })),
@@ -46,9 +49,10 @@ export async function POST(req: Request) {
   const s = await getSession();
   if (!s) return NextResponse.json({ error: 'sem sessão' }, { status: 401 });
   if (!PODE.includes(s.role)) return NextResponse.json({ error: 'Só administradores e SDRs fazem disparo real.' }, { status: 403 });
-  const b = await req.json().catch(() => null) as { passo?: Passo; modo?: 'teste' | 'contatos'; contatoIds?: string[]; confirmar?: boolean; vendedor?: string; numeroTeste?: string } | null;
+  const b = await req.json().catch(() => null) as { passo?: Passo; modo?: 'teste' | 'contatos'; contatoIds?: string[]; confirmar?: boolean; vendedor?: string; numeroTeste?: string; destinatarios?: unknown } | null;
   if (!b?.passo || (b.modo !== 'teste' && b.modo !== 'contatos')) return NextResponse.json({ error: 'pedido inválido' }, { status: 400 });
-  const passo: Passo = { id: String(b.passo.id ?? 'p'), dia: 0, canal: b.passo.canal, condicao: 'todos', titulo: String(b.passo.titulo ?? ''), texto: String(b.passo.texto ?? ''), botoes: String(b.passo.botoes ?? ''), formato: b.passo.formato, midia: b.passo.midia };
+  if (b.passo.desligado) return NextResponse.json({ error: 'Este passo está desativado na régua. Ative de novo para enviar.' }, { status: 400 });
+  const passo = limparPasso(b.passo);
   const erros = [...errosEnvioReal(passo), ...validar(passo, []).erros];
   if (erros.length) return NextResponse.json({ error: erros.join(' ') }, { status: 400 });
 
@@ -58,14 +62,11 @@ export async function POST(req: Request) {
   if (!base) return NextResponse.json({ error: 'APP_URL não configurada no servidor.' }, { status: 500 });
   const vendedor = String(b.vendedor ?? s.name?.split(' ')[0] ?? 'consultor NEXO').slice(0, 60);
 
-  let alvos: { to: string; contato: Contato; accountId: string | null }[];
+  let alvos: Alvo[];
   if (b.modo === 'teste') {
-    // número digitado na hora pelo próprio usuário vale como o consentimento dele para o teste
-    const digitado = b.numeroTeste ? e164(b.numeroTeste) : null;
-    if (b.numeroTeste && !digitado) return NextResponse.json({ error: 'Número de teste inválido: precisa ser celular (DDD + 9 dígitos começando com 9), por exemplo (31) 99772-8111. Telefone fixo não recebe SMS/RCS.' }, { status: 400 });
-    const nums = digitado ? [digitado] : cfg.testNumbers.slice(0, 5);
-    if (!nums.length) return NextResponse.json({ error: 'Digite o número para o teste.' }, { status: 400 });
-    alvos = nums.map((to) => ({ to, accountId: null, contato: { id: 'teste', nome: 'Teste NEXO', cargo: null, empresa: 'Fazenda Teste', contaId: '', tipo: 'produtor', municipio: 'Lucas do Rio Verde', uf: 'MT', cultura: 'Soja', areaHa: 1000, etapa: null, email: null, telefone: to, whatsappOptIn: false, optOut: false } }));
+    const r = await alvosTeste(s.org, 'rcs', b, cfg.testNumbers);
+    if (r.erro) return NextResponse.json({ error: r.erro }, { status: 400 });
+    alvos = r.alvos;
   } else {
     if (b.confirmar !== true) return NextResponse.json({ error: 'Confirme o disparo.' }, { status: 400 });
     const ids = [...new Set((b.contatoIds ?? []).map(String))].slice(0, RCS_REAL.lote);
@@ -82,11 +83,11 @@ export async function POST(req: Request) {
   const callback = `${base}/api/broadcast/rcs/status?org=${s.org}${sufixoRetorno(cfg)}`;
   const resultado: { para: string; status: string; erro?: string }[] = [];
   for (const a of alvos) {
-    const [m] = await db.insert(schema.broadcastMessages).values({ orgId: s.org, contactId: a.contato.id === 'teste' ? null : a.contato.id, userId: s.uid, to: a.to, teste: b.modo === 'teste', passo, status: 'enviando' }).returning();
+    const [m] = await db.insert(schema.broadcastMessages).values({ orgId: s.org, contactId: ehDigitado(a.contato.id) ? null : a.contato.id, userId: s.uid, to: a.to, teste: b.modo === 'teste', passo, status: 'enviando' }).returning();
     try {
       const r = await enviarMensagem(cfg, { to: a.to, contentSid: sid, variaveis: valoresPara(nomes, a.contato, vendedor), statusCallback: callback });
       await db.update(schema.broadcastMessages).set({ providerSid: r.sid, status: r.status, updatedAt: new Date() }).where(eq(schema.broadcastMessages.id, m.id));
-      if (a.accountId) await db.insert(schema.activities).values({ orgId: s.org, accountId: a.accountId, userId: s.uid, kind: 'sistema', body: `Broadcast RCS enviado para ${a.contato.nome}: ${passo.titulo}` });
+      if (a.accountId) await db.insert(schema.activities).values({ orgId: s.org, accountId: a.accountId, userId: s.uid, kind: 'sistema', body: `Broadcast RCS enviado para ${a.contato.nome}: ${passo.titulo || passo.cards?.[0]?.titulo || 'carrossel'}` });
       resultado.push({ para: mascarar(a.to), status: r.status });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e), code = e instanceof TwilioErro ? e.code : null;
