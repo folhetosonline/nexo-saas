@@ -62,3 +62,11 @@ describe('WhatsApp', () => {
     expect(formatoTemplate({ components: cs } as never)).toBe('foto');
   });
 });
+describe('enviar do próprio WhatsApp', () => {
+  it('texto com o link da mídia e do site; sem o da mídia quando o arquivo vai junto', async () => {
+    const { textoProprio } = await import('@/lib/broadcast/envio'), f = () => 'Oi Ana';
+    expect(textoProprio(wa, B, f)).toBe(`Oi Ana\n\nFoto: ${B}/${FOTO}\n\nVer site: ${rcs.link}`);
+    expect(textoProprio({ ...wa, formato: 'midia', midia: 'silos', link: '' }, B, f)).toBe(`Oi Ana\n\nVídeo: ${B}/v/silos`);
+    expect(textoProprio(wa, B, f, { comArquivo: true })).toBe(`Oi Ana\n\nVer site: ${rcs.link}`);
+  });
+});

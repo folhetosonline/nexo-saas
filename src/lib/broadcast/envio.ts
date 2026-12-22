@@ -129,3 +129,10 @@ export function errosLivre(p: Passo): string[] {
   if (!linkDe(p) && bs.length > 3) e.push('No máximo 3 botões.');
   return e;
 }
+
+/** Texto para o usuário mandar do próprio WhatsApp: a mensagem, o link da foto ou do vídeo (quando o arquivo não vai junto) e o link do botão. */
+export function textoProprio(p: Passo, appUrl: string, preenche: (t: string) => string, { comArquivo = false } = {}): string {
+  const base = appUrl.replace(/\/$/, ''), link = linkDe(p), foto = p.formato === 'foto' ? midiaDe(p.midia, 'foto') : null;
+  const midia = comArquivo ? null : p.formato === 'midia' ? linkVideo(p, base) : foto && base ? `${base}${foto}` : null;
+  return [preenche(p.texto).trim(), midia && `${foto ? 'Foto' : 'Vídeo'}: ${midia}`, link && `${link.texto}: ${link.url}`].filter(Boolean).join('\n\n');
+}
