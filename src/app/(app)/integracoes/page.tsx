@@ -102,6 +102,7 @@ export default async function Integracoes() {
 
       <div className="card scroll" id="api"><h2>API REST</h2>
         <p className="muted">Base <code className="k">{base}/api/v1</code> · especificação em <a href="/api/v1/openapi.json">/api/v1/openapi.json</a> · header <code className="k">Authorization: Bearer nexo_...</code></p>
+        <p className="muted">Servidor MCP em <code className="k">{base}/api/mcp</code>, com a mesma chave, para assistentes como o Claude consultarem leads, criarem agentes pausados e editarem rascunhos da <a href="/prospeccao">Prospecção</a>. Aprovar e enviar continua com uma pessoa.</p>
         <form action={createApiKey} className="row"><input name="name" placeholder="Nome da chave (ex.: CRM)" aria-label="Nome da chave" /><button className="sm pri">Gerar chave</button><Pendente compacto /></form>
         <table style={{ marginTop: 10 }}><tbody>{keys.map((k) => <tr key={k.id}><td>{k.name}</td><td><code className="k">{k.prefix}…</code></td><td className="n">{k.lastUsedAt ? `usada ${dth(k.lastUsedAt)}` : 'nunca usada'}</td></tr>)}</tbody></table>
       </div>

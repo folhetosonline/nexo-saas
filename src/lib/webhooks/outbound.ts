@@ -4,7 +4,7 @@ import { hmacSign } from '../crypto';
 
 export const EVENTS = [
   'account.created', 'account.enriched', 'opportunity.created', 'opportunity.stage_changed',
-  'signal.created', 'signal.converted', 'score.updated', 'simulation.created',
+  'signal.created', 'signal.converted', 'score.updated', 'simulation.created', 'lead.replied', 'lead.hot',
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 

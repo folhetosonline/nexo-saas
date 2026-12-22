@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { safeEqual } from '@/lib/crypto';
 import { deliverPending } from '@/lib/webhooks/outbound';
+import { rodarTodos } from '@/lib/prospeccao/servico';
 import { refreshActiveMunicipalities, runAllListening } from '@/lib/jobs';
 
 export const maxDuration = 300;
@@ -16,6 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ job: str
     job === 'listening' ? await runAllListening()
     : job === 'dados-publicos' ? await refreshActiveMunicipalities()
     : job === 'webhooks' ? await deliverPending()
+    : job === 'prospeccao' ? await rodarTodos()
     : null;
   if (result === null) return NextResponse.json({ error: 'job desconhecido' }, { status: 404 });
   return NextResponse.json({ job, ms: Date.now() - started, result });
