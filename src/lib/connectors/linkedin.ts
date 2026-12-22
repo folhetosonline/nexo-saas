@@ -1,4 +1,5 @@
 import { http } from '../http';
+import { contemTermo } from '../engines/listening';
 import type { ListeningCtx, SignalInput } from './types';
 
 const V = '202511';
@@ -23,7 +24,7 @@ export async function linkedin(ctx: ListeningCtx): Promise<SignalInput[]> {
     for (const cm of c.elements) {
       const at = new Date(cm.created?.time ?? p.createdAt);
       if (at < ctx.since || !cm.message?.text) continue;
-      out.push({ externalId: cm.id, url: `https://www.linkedin.com/feed/update/${p.id}`, author: 'Comentário na página da empresa', title: (p.commentary ?? '').slice(0, 120), body: cm.message.text, topic: ctx.topics.find((t) => cm.message!.text.toLowerCase().includes(t.toLowerCase())), publishedAt: at });
+      out.push({ externalId: cm.id, url: `https://www.linkedin.com/feed/update/${p.id}`, author: 'Comentário na página da empresa', title: (p.commentary ?? '').slice(0, 120), body: cm.message.text, topic: ctx.topics.find((t) => contemTermo(cm.message!.text, t)), publishedAt: at });
     }
   }
   return out;

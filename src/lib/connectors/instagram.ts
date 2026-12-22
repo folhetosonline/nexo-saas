@@ -1,4 +1,5 @@
 import { http } from '../http';
+import { contemTermo } from '../engines/listening';
 import type { ListeningCtx, SignalInput } from './types';
 
 /** Instagram Graph API: comentários nas mídias da conta profissional própria (igUserId em config, token de página). */
@@ -16,7 +17,7 @@ export async function instagram(ctx: ListeningCtx): Promise<SignalInput[]> {
     for (const cm of c.data) {
       const at = new Date(cm.timestamp);
       if (at < ctx.since) continue;
-      out.push({ externalId: cm.id, url: m.permalink, author: 'Comentário na conta própria', title: (m.caption ?? '').slice(0, 120), body: cm.text, topic: ctx.topics.find((t) => cm.text.toLowerCase().includes(t.toLowerCase())), publishedAt: at });
+      out.push({ externalId: cm.id, url: m.permalink, author: 'Comentário na conta própria', title: (m.caption ?? '').slice(0, 120), body: cm.text, topic: ctx.topics.find((t) => contemTermo(cm.text, t)), publishedAt: at });
     }
   }
   return out;

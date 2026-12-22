@@ -40,6 +40,9 @@ Next.js 15 (App Router, server actions) · Postgres (Supabase ou qualquer Postgr
 
 **LGPD:** toda conta guarda a origem do dado; opt-out bloqueia a cadência; WhatsApp só com opt-in; SCR do produtor só com autorização dele; tokens e chaves de conectores ficam cifrados (AES-256-GCM).
 
+## Leitura comercial no Social Listening
+Cada sinal mostra dor e intenção com o trecho citado, um rascunho de abordagem e, quando há oferta cadastrada no módulo, uma prioridade de 0 a 100: aderência à oferta (35), momento (25), decisão (20) e discussão (20). São regras de texto em `src/lib/engines/listening.ts`, calculadas na leitura: mudar uma oferta recalcula tudo. A prioridade ordena a fila de revisão e não é probabilidade de compra. Notícia e vídeo não recebem dor nem intenção, porque o texto é de quem publicou. As ofertas ficam em `connections.config` (conector `listening-ofertas`), sem migração.
+
 ## Eventos de webhook
 `account.created`, `opportunity.created`, `opportunity.stage_changed`, `signal.created`, `signal.converted`, `score.updated`, `simulation.created`.
 Assinatura: `sha256=HMAC_SHA256(segredo, "{X-Nexo-Timestamp}.{corpo}")`.
