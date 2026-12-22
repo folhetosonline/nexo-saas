@@ -27,6 +27,7 @@ Next.js 15 (App Router, server actions) · Postgres (Supabase ou qualquer Postgr
 | Mapa ao vivo | Sentinel-2 L2A pelo Copernicus: NDVI, NDRE e umidade a cada passagem, tiles e série por talhão via `/api/sat/*` | `SENTINEL_CLIENT_ID/SECRET` |
 | Mapa | Satélite do Google como fundo (Map Tiles API) | `GOOGLE_MAPS_API_KEY` |
 | Agrotech | NASA POWER, Open-Meteo, MODIS, IBGE PAM (sem chave) + Claude para o parecer ([docs/agrotech.md](docs/agrotech.md)) | `ANTHROPIC_API_KEY` |
+| IA gratuita | freellmapi, usado quando não há chave do Claude ([infra/freellmapi](infra/freellmapi/README.md)) | `FREELLMAPI_URL` e `FREELLMAPI_API_KEY` |
 | Listening | Portais agro por RSS | não |
 | Listening | YouTube Data API v3 | `YOUTUBE_API_KEY` |
 | Listening | Reddit Data API | `REDDIT_CLIENT_ID/SECRET` |

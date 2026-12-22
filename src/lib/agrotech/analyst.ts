@@ -1,4 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { clienteFreellmapi, fonteIa, modeloFreellmapi } from '@/lib/ia/fonte';
+import { criarMascara } from '@/lib/ia/mascara';
 import type { Dossie } from './types';
 
 export const AGROTECH_MODEL = 'claude-opus-5-5';
@@ -38,8 +40,38 @@ Dossiê Agrotech (JSON):
 ${JSON.stringify({ ...resto, ndviMensal })}`;
 }
 
-/** Faz a análise com o Claude em streaming e devolve os pedaços de texto conforme chegam. */
+/** Faz a análise com a IA configurada, em streaming, e devolve os pedaços de texto conforme chegam. */
 export async function* analisar(d: Dossie, c: ContextoConta): AsyncGenerator<string, { model: string }> {
+  return yield* fonteIa() === 'freellmapi' ? analisarFreellmapi(d, c) : analisarClaude(d, c);
+}
+
+/** O que sai para o freellmapi: sem o nome da conta, sem o local exato (nome, coordenadas) e sem o município. */
+export function pedidoFreellmapi(d: Dossie, c: ContextoConta) {
+  const mascara = criarMascara([{ marcador: 'CONTA', valores: [c.nome, d.local.nome], exibir: c.nome }, { marcador: 'MUNICÍPIO', valores: [c.municipio, c.municipio?.split('/')[0]], exibir: c.municipio ?? 'município' }]);
+  const { local: _local, ...resto } = d;
+  const prompt = mascara.ocultar(promptUsuario(resto as Dossie, { ...c, municipio: null }));
+  return { mascara, prompt: `${prompt}\n\nRefira-se à conta sempre como [CONTA] e ao município como [MUNICÍPIO], com os colchetes.` };
+}
+
+async function* analisarFreellmapi(d: Dossie, c: ContextoConta): AsyncGenerator<string, { model: string }> {
+  const { mascara, prompt } = pedidoFreellmapi(d, c);
+  const stream = clienteFreellmapi(240_000).messages.stream({ model: modeloFreellmapi(), max_tokens: 8000, system: SYSTEM, messages: [{ role: 'user', content: prompt }] });
+  const fluxo = mascara.revelarFluxo();
+  let vazio = true;
+  for await (const ev of stream) {
+    if (ev.type !== 'content_block_delta' || ev.delta.type !== 'text_delta') continue;
+    const t = fluxo.push(ev.delta.text);
+    if (t) { vazio = false; yield t; }
+  }
+  const resto = fluxo.fim();
+  if (resto) { vazio = false; yield resto; }
+  const final = await stream.finalMessage();
+  if (vazio) throw new Error('o modelo gratuito não devolveu texto.');
+  if (final.stop_reason === 'max_tokens') yield '\n\n_A análise passou do tamanho máximo e foi cortada._';
+  return { model: `freellmapi:${final.model}` };
+}
+
+async function* analisarClaude(d: Dossie, c: ContextoConta): AsyncGenerator<string, { model: string }> {
   const client = new Anthropic();
   const stream = client.beta.messages.stream({
     model: AGROTECH_MODEL,
@@ -60,7 +92,7 @@ export async function* analisar(d: Dossie, c: ContextoConta): AsyncGenerator<str
   return { model: final.model };
 }
 
-/** Parecer sem IA, só com as regras do motor: usado quando não há chave do Claude configurada. */
+/** Parecer sem IA, só com as regras do motor: usado quando não há IA configurada. */
 export function parecerBasico(d: Dossie, c: ContextoConta) {
   const f = d.safras.filter((s) => !s.parcial);
   const n = (x: number | null, k = 0) => (x == null ? '—' : x.toLocaleString('pt-BR', { maximumFractionDigits: k, minimumFractionDigits: k }));
@@ -78,5 +110,5 @@ ${d.score.componentes.map((x) => `- **${x.rotulo}:** ${x.valor}/100, ${x.leitura
 ## Alertas
 ${d.alertas.length ? d.alertas.map((a) => `- ${a.texto}`).join('\n') : '- Nenhum alerta.'}
 
-_Parecer gerado pelas regras do motor. Configure ANTHROPIC_API_KEY para a análise completa do Agrotech._`;
+_Parecer gerado pelas regras do motor. Configure ANTHROPIC_API_KEY ou o freellmapi para a análise completa do Agrotech._`;
 }

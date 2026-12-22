@@ -142,7 +142,7 @@ function Conversa({ canal, c, vendedor, seed, abertura, rodape, li = false }: { 
       const r = await fetch('/api/broadcast/agente', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ canal, contato: c, vendedor, historico: hist.map(({ de, texto: x }) => ({ de, texto: x })) }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error ?? `erro ${r.status}`);
       setMsgs((m) => [...m, ...(j.msgs as Fala[]).map((x) => ({ ...x, hora: agora() }))]); setFim(!!j.encerrado);
-      setFonte(j.fonte === 'claude' ? 'IA (Claude)' : `agente por regras${j.erro ? ' · IA indisponível' : ''}`);
+      setFonte(j.fonte === 'claude' ? 'IA (Claude)' : j.fonte === 'freellmapi' ? 'IA (freellmapi)' : `agente por regras${j.erro ? ' · IA indisponível' : ''}`);
     } catch {
       setMsgs((m) => [...m, { de: 'ferramenta', texto: 'Sem servidor nesta prévia: abra a aba Broadcast no app para o agente responder.', hora: agora() }]);
     } finally { setOcupado(false); }
