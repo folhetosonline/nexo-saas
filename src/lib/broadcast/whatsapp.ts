@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHmac } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { decrypt, safeEqual } from '@/lib/crypto';
 import { e164 } from './twilio';
@@ -16,18 +16,31 @@ export const CONECTOR_WA = 'whatsapp-cloud';
 export const GRAPH = 'https://graph.facebook.com/v23.0';
 export type WaCfg = { phoneNumberId: string; wabaId: string; token: string; appSecret?: string; testNumbers: string[]; cbKey?: string; verifyToken?: string; tarifa: number | null };
 
-type Segredo = { token?: string; appSecret?: string };
+type Segredo = { token?: string; appSecret?: string; /** Número da NEXO. Vazio = o mesmo token e a mesma chave do número de teste. */ nexoToken?: string; nexoAppSecret?: string };
+
+/** Por qual número sai: o de teste da Meta ou o oficial da NEXO. A chave fica no Broadcast e em Integrações. */
+export type NumeroWa = 'teste' | 'nexo';
+export const numeroAtual = (cfg: Record<string, unknown> | null | undefined): NumeroWa => (cfg?.numero === 'nexo' ? 'nexo' : 'teste');
+/** Dados do número escolhido, no mesmo formato para os dois. */
+function perfil(cfg: Record<string, unknown>, seg: Segredo, n: NumeroWa) {
+  return n === 'nexo'
+    ? { phoneNumberId: cfg.nexoPhoneNumberId, wabaId: cfg.nexoWabaId, token: seg.nexoToken || seg.token, appSecret: seg.nexoAppSecret || seg.appSecret }
+    : { phoneNumberId: cfg.phoneNumberId, wabaId: cfg.wabaId, token: seg.token, appSecret: seg.appSecret };
+}
+const numerico = (v: unknown) => /^\d{6,20}$/.test(String(v ?? ''));
+/** O número da NEXO já foi cadastrado? Só então dá para trocar a chave. */
+export const nexoPronto = (cfg: Record<string, unknown> | null | undefined, seg: Segredo) => { const p = perfil(cfg ?? {}, seg, 'nexo'); return numerico(p.phoneNumberId) && numerico(p.wabaId) && !!p.token; };
 export function lerSegredoWa(blob: string | null | undefined): Segredo {
   if (!blob) return {};
   try { return JSON.parse(decrypt(blob)) as Segredo; } catch { return {}; }
 }
 
 export function problemasWa(cfg: Record<string, unknown>, seg: Segredo, ligada: boolean): string[] {
-  const out: string[] = [];
+  const out: string[] = [], p = perfil(cfg, seg, numeroAtual(cfg)), qual = numeroAtual(cfg) === 'nexo' ? ' do número da NEXO' : '';
   if (!ligada) out.push('A rota está desligada: ligue a chave em “Rotas de envio”.');
-  if (!/^\d{6,20}$/.test(String(cfg.phoneNumberId ?? ''))) out.push('Falta o Phone Number ID (só números; fica em WhatsApp › Configuração da API, no painel do app da Meta).');
-  if (!/^\d{6,20}$/.test(String(cfg.wabaId ?? ''))) out.push('Falta o ID da conta do WhatsApp Business (WABA ID, só números, no mesmo lugar).');
-  if (!seg.token) out.push('Falta o token de acesso permanente (Usuário do sistema no Gerenciador de Negócios, com whatsapp_business_messaging e whatsapp_business_management).');
+  if (!numerico(p.phoneNumberId)) out.push(`Falta o Phone Number ID${qual} (só números; fica em WhatsApp › Configuração da API, no painel do app da Meta).`);
+  if (!numerico(p.wabaId)) out.push(`Falta o ID da conta do WhatsApp Business${qual} (WABA ID, só números, no mesmo lugar).`);
+  if (!p.token) out.push('Falta o token de acesso permanente (Usuário do sistema no Gerenciador de Negócios, com whatsapp_business_messaging e whatsapp_business_management).');
   return out;
 }
 
@@ -40,16 +53,25 @@ export async function diagnosticoWa(orgId: string) {
   if (!c) return ['Nada foi salvo ainda: preencha o quadro e clique em “Salvar e testar conexão”.'];
   return problemasWa(c.config ?? {}, lerSegredoWa(c.secret), c.enabled);
 }
-export async function carregarWa(orgId: string, { mesmoDesligada = false } = {}): Promise<WaCfg | null> {
+export async function carregarWa(orgId: string, { mesmoDesligada = false, numero }: { mesmoDesligada?: boolean; /** força um número; sem isto, vale a chave */ numero?: NumeroWa } = {}): Promise<WaCfg | null> {
   const c = await linha(orgId);
   if (!c) return null;
-  const cfg = (c.config ?? {}) as Record<string, unknown>, seg = lerSegredoWa(c.secret);
+  const cfg = { ...(c.config ?? {}), ...(numero ? { numero } : {}) } as Record<string, unknown>, seg = lerSegredoWa(c.secret), p = perfil(cfg, seg, numeroAtual(cfg));
   if (problemasWa(cfg, seg, mesmoDesligada || c.enabled).length) return null;
   return {
-    phoneNumberId: String(cfg.phoneNumberId), wabaId: String(cfg.wabaId), token: seg.token!, appSecret: seg.appSecret || undefined,
+    phoneNumberId: String(p.phoneNumberId), wabaId: String(p.wabaId), token: p.token!, appSecret: p.appSecret || undefined,
     testNumbers: String(cfg.testNumbers ?? '').split(/[\s,;]+/).map(e164).filter((x): x is string => !!x),
     cbKey: chaveRetorno(orgId, 'whatsapp'), verifyToken: chaveRetorno(orgId, 'wa-verify'), tarifa: lerValor(cfg.tarifa),
   };
+}
+
+/** Troca o número de envio. Devolve o motivo quando não dá. */
+export async function trocarNumeroWa(orgId: string, numero: NumeroWa): Promise<string | null> {
+  const c = await linha(orgId);
+  if (!c) return 'Conecte o WhatsApp em Integrações antes.';
+  if (numero === 'nexo' && !nexoPronto(c.config, lerSegredoWa(c.secret))) return 'O número da NEXO ainda não foi cadastrado. Preencha os dados dele em Integrações › WhatsApp.';
+  await db.update(schema.connections).set({ config: sql`${schema.connections.config} || ${JSON.stringify({ numero })}::jsonb` }).where(eq(schema.connections.id, c.id));
+  return null;
 }
 
 /** Erros mais comuns da Meta, explicados com o passo para resolver. */

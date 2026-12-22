@@ -14,24 +14,29 @@ export function useRotas() {
     fetch('/api/broadcast/rotas', { cache: 'no-store' }).then(async (r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); setRotas(j.rotas); setPode(!!j.podeAlternar); })
       .catch((e) => setErro(e instanceof Error ? e.message : String(e)));
   }, []);
-  const alternar = useCallback(async (rota: string, ligar: boolean) => {
-    setMudando(rota); setErroChave(null);
+  const mudar = useCallback(async (id: string, corpo: Record<string, unknown>) => {
+    setMudando(id); setErroChave(null);
     try {
-      const r = await fetch('/api/broadcast/rotas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rota, ligar }) }), j = await lerJson(r);
+      const r = await fetch('/api/broadcast/rotas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }), j = await lerJson(r);
       if (!r.ok) throw new Error(j.error ?? `Erro ${r.status}`);
       setRotas(j.rotas);
     } catch (e) { setErroChave(e instanceof Error ? e.message : String(e)); }
     setMudando(null);
   }, []);
-  return { rotas, erro, chave: { podeAlternar, mudando, erroChave, alternar } };
+  const alternar = (rota: string, ligar: boolean) => mudar(rota, { rota, ligar }), trocarNumero = (numeroWa: 'teste' | 'nexo') => mudar('numero', { numeroWa });
+  return { rotas, erro, chave: { podeAlternar, mudando, erroChave, alternar, trocarNumero } };
 }
 
 export function ChipsRotas({ rotas, canal, chave }: { rotas: EstadoRota[]; canal: 'rcs' | 'whatsapp'; chave: ReturnType<typeof useRotas>['chave'] }) {
+  const num = rotas.find((r) => r.canal === canal && r.numeroWa)?.numeroWa, dourado = { borderColor: 'var(--gold)', color: 'var(--gold)' };
   return (<>
     <p className="note bc-rotas">Rotas de {canal === 'rcs' ? 'RCS' : 'WhatsApp'}: {rotas.filter((r) => r.canal === canal).map((r) => (
       <span key={r.id} className={`bc-rota ${r.ligada && r.configurada ? 'ok' : r.ligada ? 'rC' : 'muted'}`}>{r.ligada ? '●' : '○'} {r.nome} {r.ligada ? (r.aviso ?? (r.configurada ? 'ligada' : 'ligada, falta configurar')) : 'desligada'}
         {chave.podeAlternar && <> · <button type="button" className="bc-link" disabled={chave.mudando === r.id} onClick={() => chave.alternar(r.id, !r.ligada)} aria-label={`${r.ligada ? 'Desligar' : 'Ligar'} ${r.nome}`}>{chave.mudando === r.id ? 'mudando…' : r.ligada ? 'desligar' : 'ligar'}</button></>}</span>))}
       {' '}<a href="/integracoes#rotas">configurar</a></p>
+    {num && <div className="row" role="group" aria-label="Número de envio do WhatsApp" style={{ gap: 6, marginBottom: 8 }}><span className="note">Enviar pelo:</span>
+      {([['teste', 'Número de teste'], ['nexo', 'NEXO']] as const).map(([id, t]) => <button key={id} className="sm" aria-pressed={num.atual === id} style={num.atual === id ? dourado : undefined} disabled={!chave.podeAlternar || chave.mudando === 'numero' || (id === 'nexo' && !num.nexoPronto)} onClick={() => num.atual !== id && chave.trocarNumero(id)}>{num.atual === id ? '✓ ' : ''}{t}</button>)}
+      {!num.nexoPronto && <span className="note">O número da NEXO ainda não está disponível. <a href="/integracoes#whatsapp">Cadastrar</a></span>}</div>}
     {chave.erroChave && <p className="rD note">Não deu para mudar a rota: {chave.erroChave}</p>}
   </>);
 }

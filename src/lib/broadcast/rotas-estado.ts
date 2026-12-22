@@ -5,7 +5,7 @@ import type { Contato } from './canais';
 import { ORDEM_ROTAS, ROTAS, type EstadoRota, type RotaId } from './rotas';
 import { carregarTwilio, diagnosticoTwilio, e164 } from './twilio';
 import { carregarVonage, diagnosticoVonage } from './vonage';
-import { carregarWa, diagnosticoWa } from './whatsapp';
+import { carregarWa, diagnosticoWa, lerSegredoWa, nexoPronto, numeroAtual } from './whatsapp';
 import { lerDestinatarios } from './teste';
 
 /** Estado de cada rota para a organização: chave (ligada) e se as credenciais estão completas. */
@@ -22,7 +22,7 @@ export async function estadoRotas(orgId: string): Promise<EstadoRota[]> {
       const aviso = pronta ? 'conectada, aguardando agente RCS (envia SMS)' : 'conectada, aguardando agente RCS';
       return { id, nome: ROTAS[id].nome, canal: ROTAS[id].canal, api: ROTAS[id].api, ligada, configurada: pronta, aviso, ...(pronta ? {} : { problema: 'Para enviar por SMS enquanto o agente não sai, preencha o “Remetente do SMS de reserva” no quadro da Vonage.' }) };
     }
-    return { id, nome: ROTAS[id].nome, canal: ROTAS[id].canal, api: ROTAS[id].api, ligada, configurada: pronta || (!ligada && probs.length === 0 && !!c), ...(probs[0] ? { problema: probs[0] } : {}) };
+    return { id, nome: ROTAS[id].nome, canal: ROTAS[id].canal, api: ROTAS[id].api, ligada, configurada: pronta || (!ligada && probs.length === 0 && !!c), ...(probs[0] ? { problema: probs[0] } : {}), ...(id === 'whatsapp-cloud' ? { numeroWa: { atual: numeroAtual(c?.config), nexoPronto: nexoPronto(c?.config, lerSegredoWa(c?.secret)) } } : {}) };
   }));
 }
 

@@ -288,6 +288,16 @@ export async function alternarRotaAction(f: FormData) {
   revalidatePath('/integracoes'); revalidatePath('/broadcast');
 }
 
+/** Troca o número do WhatsApp: teste da Meta ou NEXO. */
+export async function trocarNumeroWaAction(f: FormData) {
+  const s = await requireSession(['admin']);
+  const numero = str(f, 'numero') === 'nexo' ? 'nexo' : 'teste';
+  const { trocarNumeroWa } = await import('@/lib/broadcast/whatsapp');
+  const erro = await trocarNumeroWa(s.org, numero);
+  await flash(erro ? `✕ ${erro}` : `✓ O WhatsApp agora sai pelo ${numero === 'nexo' ? 'número da NEXO' : 'número de teste'}.`);
+  revalidatePath('/integracoes'); revalidatePath('/broadcast');
+}
+
 /** Salva Vonage ou WhatsApp. Segredos (API Secret, chave privada, token, app secret) vão juntos, cifrados; campo vazio mantém o salvo. */
 export async function saveRota(f: FormData) {
   const s = await requireSession(['admin']);
@@ -297,9 +307,11 @@ export async function saveRota(f: FormData) {
   const [atual] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, s.org), eq(schema.connections.connector, connector))).limit(1);
   const config: Record<string, unknown> = {};
   for (const [k, v] of f.entries()) if (k.startsWith('cfg.') && String(v).trim()) config[k.slice(4)] = String(v).replace(/[​-‍﻿]/g, '').trim();
-  if (connector === 'whatsapp-cloud') for (const k of ['phoneNumberId', 'wabaId']) if (config[k]) config[k] = String(config[k]).replace(/\D/g, '');
+  if (connector === 'whatsapp-cloud') for (const k of ['phoneNumberId', 'wabaId', 'nexoPhoneNumberId', 'nexoWabaId']) if (config[k]) config[k] = String(config[k]).replace(/\D/g, '');
   config.cbKey = typeof atual?.config?.cbKey === 'string' ? atual.config.cbKey : token(24);
   if (connector === 'whatsapp-cloud') config.verifyToken = typeof atual?.config?.verifyToken === 'string' ? atual.config.verifyToken : token(18);
+  // a chave teste/NEXO e os avisos da Meta não estão no formulário: salvar não pode apagá-los
+  if (connector === 'whatsapp-cloud') for (const k of ['numero', 'templateStatus']) if (atual?.config?.[k]) config[k] = atual.config[k];
   config.salvoEm = new Date().toISOString(); // mostrado no próprio quadro: “Salvo às …”
   let seg: Record<string, string> = {};
   try { if (atual?.secret) seg = JSON.parse(decrypt(atual.secret)); } catch { seg = {}; }

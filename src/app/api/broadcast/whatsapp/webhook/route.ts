@@ -27,15 +27,18 @@ export async function GET(req: Request) {
 }
 
 type StatusTemplate = { event?: string; message_template_id?: number; message_template_name?: string; message_template_language?: string; reason?: string; new_category?: string; previous_category?: string };
-type Valor = { statuses?: { id: string; status: string; errors?: { code: number; title?: string; message?: string }[] }[]; messages?: { from: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: { button_reply?: { title: string } } }[] };
+type Valor = { metadata?: { phone_number_id?: string }; statuses?: { id: string; status: string; errors?: { code: number; title?: string; message?: string }[] }[]; messages?: { from: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: { button_reply?: { title: string } } }[] };
 
 /** Status de entrega (sent, delivered, read, failed) e respostas. PARE tira o opt-in de WhatsApp na hora; VOLTAR devolve. */
 export async function POST(req: Request) {
   const u = new URL(req.url), org = u.searchParams.get('org') ?? '';
   const corpo = await req.text();
-  const cfg = UUID.test(org) ? await carregarWa(org, { mesmoDesligada: true }).catch(() => null) : null;
+  // os dois números (teste e NEXO) usam este endereço: um status que chega depois da troca de chave ainda é aceito
+  const cfgs = UUID.test(org) ? (await Promise.all((['teste', 'nexo'] as const).map((numero) => carregarWa(org, { mesmoDesligada: true, numero }).catch(() => null)))).filter((x) => x !== null) : [];
+  const cfg = cfgs[0];
   if (!cfg) return new NextResponse('desconhecido', { status: 403 });
-  const okAssinatura = cfg.appSecret ? assinaturaMetaValida(cfg.appSecret, corpo, req.headers.get('x-hub-signature-256')) : !!cfg.cbKey && safeEqual(cfg.cbKey, u.searchParams.get('k') ?? '');
+  const segredos = cfgs.flatMap((x) => x.appSecret ?? []);
+  const okAssinatura = segredos.length ? segredos.some((k) => assinaturaMetaValida(k, corpo, req.headers.get('x-hub-signature-256'))) : !!cfg.cbKey && safeEqual(cfg.cbKey, u.searchParams.get('k') ?? '');
   if (!okAssinatura) return new NextResponse('assinatura inválida', { status: 403 });
   const p = JSON.parse(corpo || '{}') as { entry?: { changes?: { field?: string; value?: Valor & StatusTemplate }[] }[] };
   const mudancas = (p.entry ?? []).flatMap((e) => e.changes ?? []);
@@ -50,6 +53,7 @@ export async function POST(req: Request) {
     }
   }
   for (const v of mudancas.filter((c) => !c.field || c.field === 'messages').map((c) => c.value ?? {})) {
+    const deQuem = cfgs.find((x) => x.phoneNumberId === v.metadata?.phone_number_id) ?? cfg;
     for (const st of v.statuses ?? []) {
       const err = st.errors?.[0];
       await db.update(schema.broadcastMessages).set({ status: st.status, updatedAt: new Date(), ...(err ? { errorCode: String(err.code), error: explicarErroWa(err.code, err.message ?? err.title ?? '').slice(0, 500) } : {}) })
@@ -60,7 +64,7 @@ export async function POST(req: Request) {
       if (!de || !texto) continue;
       const sair = PALAVRAS_SAIR.test(texto), voltar = !sair && PALAVRAS_VOLTAR.test(texto);
       const n = await registrarResposta(org, 'whatsapp', de, texto, sair ? 'sair' : voltar ? 'voltar' : null, 'WhatsApp');
-      if (sair || (voltar && n)) await enviarTextoWa(cfg, de, sair ? WA_SAIU : WA_VOLTOU).catch(() => null);
+      if (sair || (voltar && n)) await enviarTextoWa(deQuem, de, sair ? WA_SAIU : WA_VOLTOU).catch(() => null);
     }
   }
   return NextResponse.json({ ok: true });

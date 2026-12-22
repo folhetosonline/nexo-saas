@@ -41,7 +41,9 @@ export function EnvioWhatsapp({ modulo, digitados, passo, alvo, vendedor, podeEn
     try { const r = await fetch('/api/broadcast/whatsapp', { cache: 'no-store' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); setSt(await r.json()); setErroCarga(null); }
     catch (e) { setErroCarga(e instanceof Error ? e.message : String(e)); }
   }, []);
-  useEffect(() => { if (pronta) carregar(); }, [pronta, carregar]);
+  const numero = rotas?.find((r) => r.numeroWa)?.numeroWa?.atual;
+  // cada número tem a própria conta na Meta, com os próprios templates: trocou a chave, relê a lista
+  useEffect(() => { if (pronta) { setSt(null); setTplId(''); setMsg(null); setConfirmando(false); carregar(); } }, [pronta, numero, carregar]);
 
   // primeiro os templates no formato do passo, depois os da NEXO: os de exemplo da Meta ficam por último
   const formato = passo.formato ?? 'texto', base = st?.base ?? '';

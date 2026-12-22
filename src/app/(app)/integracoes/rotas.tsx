@@ -2,11 +2,11 @@ import type { CSSProperties } from 'react';
 import { dth } from '@/components/ui';
 import { ROTAS, TARIFA_DATA, TARIFA_TWILIO_USD, TARIFA_WA, COTACAO_REF, brl, type EstadoRota } from '@/lib/broadcast/rotas';
 import { lerSegredo } from '@/lib/broadcast/vonage';
-import { lerSegredoWa } from '@/lib/broadcast/whatsapp';
+import { lerSegredoWa, nexoPronto, numeroAtual } from '@/lib/broadcast/whatsapp';
 import { chaveGlobal, chaveRetorno } from '@/lib/broadcast/retorno';
 import { Copiar } from './copiar';
 import { Pendente } from './pendente';
-import { alternarRotaAction, saveRota, testVonage, testWhatsapp } from '../actions';
+import { alternarRotaAction, saveRota, testVonage, testWhatsapp, trocarNumeroWaAction } from '../actions';
 
 type Conn = { connector: string; enabled: boolean; config: Record<string, unknown>; secret: string | null; lastError: string | null; lastRunAt: Date | null } | undefined;
 const SEM_AUTO = { autoComplete: 'off', spellCheck: false, 'data-1p-ignore': '', 'data-lpignore': 'true', 'data-form-type': 'other' } as const;
@@ -74,8 +74,10 @@ export function QuadroVonage({ c, base, org, probs, curta }: { c: Conn; base: st
 
 export function QuadroWhatsapp({ c, base, org, probs }: { c: Conn; base: string; org: string; probs: string[] }) {
   const cfg = (c?.config ?? {}) as Record<string, string>, seg = lerSegredoWa(c?.secret);
-  const url = `${base}/api/broadcast/whatsapp/webhook?org=${org}&k=${chaveRetorno(org, 'whatsapp')}`, vt = chaveRetorno(org, 'wa-verify');
-  return (
+  const url = `${base}/api/broadcast/whatsapp/webhook?org=${org}&k=${chaveRetorno(org, 'whatsapp')}`, vt = chaveRetorno(org, 'wa-verify'), numero = numeroAtual(cfg), pronto = nexoPronto(cfg, seg);
+  return (<>
+    {/* formulário à parte: Enter num campo do quadro continua sendo “Salvar”, nunca troca o número */}
+    <form id="wa-numero" action={trocarNumeroWaAction} />
     <form action={saveRota} className="card" id="whatsapp" style={{ marginBottom: 14 }}><input type="hidden" name="connector" value="whatsapp-cloud" />
       <h2>WhatsApp Business · Cloud API da Meta</h2>
       <p className="muted">Disparo com templates aprovados pela Meta, direto na Cloud API (você paga só a tarifa da Meta, sem mensalidade de intermediário). Só recebem contatos com opt-in de WhatsApp; PARE tira da lista na hora. No Broadcast, o passo de WhatsApp mostra os templates, o custo por disparo e o custo total da base.</p>
@@ -83,10 +85,20 @@ export function QuadroWhatsapp({ c, base, org, probs }: { c: Conn; base: string;
       <Resultado c={c} />
       {c?.lastRunAt && <p className="note">Último disparo {dth(c.lastRunAt)}.</p>}
       <p className="note">No developers.facebook.com: crie um app do tipo Empresa e adicione o produto WhatsApp. Em WhatsApp › Configuração da API ficam o <b>Phone Number ID</b> e o <b>WABA ID</b>. Para o token permanente: Gerenciador de Negócios › Usuários do sistema › Gerar token, com as permissões whatsapp_business_messaging e whatsapp_business_management. A verificação da empresa usa o CNPJ 64.483.888/0001-43.</p>
+      <div className="row" role="group" aria-label="Número de envio" style={{ gap: 6, margin: '8px 0' }}><b style={{ fontSize: 13 }}>Número de envio:</b>
+        <button className={`sm ${numero === 'teste' ? 'pri' : ''}`} name="numero" value="teste" aria-pressed={numero === 'teste'} disabled={numero === 'teste'} form="wa-numero">Número de teste</button>
+        <button className={`sm ${numero === 'nexo' ? 'pri' : ''}`} name="numero" value="nexo" aria-pressed={numero === 'nexo'} disabled={numero === 'nexo' || !pronto} form="wa-numero">NEXO</button>
+        <span className="note">{pronto ? 'Os broadcasts e os templates seguem o número escolhido.' : 'A chave libera quando você salvar os dados do número da NEXO abaixo.'}</span></div>
+      <b style={{ fontSize: 13 }}>Número de teste</b>
       <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-pn">Phone Number ID</label><input id="wa-pn" name="cfg.phoneNumberId" defaultValue={cfg.phoneNumberId ?? ''} placeholder="só números" inputMode="numeric" {...SEM_AUTO} /></div>
         <div className="f" style={{ flex: 1 }}><label htmlFor="wa-waba">WABA ID (conta do WhatsApp Business)</label><input id="wa-waba" name="cfg.wabaId" defaultValue={cfg.wabaId ?? ''} placeholder="só números" inputMode="numeric" {...SEM_AUTO} /></div></div>
       <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-tk">Token de acesso permanente</label><input id="wa-tk" name="seg.token" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.token ? '•••••• salvo (deixe vazio para manter)' : 'EAA...'} /></div>
         <div className="f" style={{ flex: 1 }}><label htmlFor="wa-as">Chave secreta do app (App Secret, recomendado)</label><input id="wa-as" name="seg.appSecret" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.appSecret ? '•••••• salvo' : 'Configurações do app › Básico'} /></div></div>
+      <b style={{ fontSize: 13 }}>Número da NEXO (preencha quando a Meta liberar)</b>
+      <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-npn">Phone Number ID da NEXO</label><input id="wa-npn" name="cfg.nexoPhoneNumberId" defaultValue={cfg.nexoPhoneNumberId ?? ''} placeholder="só números" inputMode="numeric" {...SEM_AUTO} /></div>
+        <div className="f" style={{ flex: 1 }}><label htmlFor="wa-nwaba">WABA ID da NEXO</label><input id="wa-nwaba" name="cfg.nexoWabaId" defaultValue={cfg.nexoWabaId ?? ''} placeholder="só números" inputMode="numeric" {...SEM_AUTO} /></div></div>
+      <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-ntk">Token da NEXO (vazio = o mesmo de cima)</label><input id="wa-ntk" name="seg.nexoToken" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.nexoToken ? '•••••• salvo (deixe vazio para manter)' : 'EAA...'} /></div>
+        <div className="f" style={{ flex: 1 }}><label htmlFor="wa-nas">Chave secreta do app da NEXO (vazio = a mesma de cima)</label><input id="wa-nas" name="seg.nexoAppSecret" type="text" style={OCULTO} {...SEM_AUTO} placeholder={seg.nexoAppSecret ? '•••••• salvo' : 'só se for outro app'} /></div></div>
       <div className="row"><div className="f" style={{ flex: 1 }}><label htmlFor="wa-test">Números de teste (até 5)</label><input id="wa-test" name="cfg.testNumbers" defaultValue={cfg.testNumbers ?? ''} placeholder="+55 65 99999-0000" /></div>
         <div className="f" style={{ flex: 1 }}><label htmlFor="wa-tar">Preço por mensagem de marketing (R$, opcional)</label><input id="wa-tar" name="cfg.tarifa" defaultValue={cfg.tarifa ?? ''} placeholder={`vazio = tabela da Meta (${brl(TARIFA_WA.MARKETING)})`} inputMode="decimal" /></div></div>
       {(() => { const ts = Object.values((c?.config?.templateStatus ?? {}) as Record<string, { nome: string; idioma?: string; evento: string; motivo: string | null; em: string }>).sort((x, y) => y.em.localeCompare(x.em)).slice(0, 8); return ts.length ? <div className="note"><b>Avisos da Meta sobre templates:</b><ul style={{ margin: '4px 0 0 18px' }}>{ts.map((t) => <li key={t.nome + t.idioma} className={/APPROVED/.test(t.evento) ? 'ok' : /REJECTED|DISABLED|PAUSED/.test(t.evento) ? 'rD' : ''}>{t.nome} ({t.idioma}): {t.evento === 'APPROVED' ? 'aprovado' : t.evento === 'REJECTED' ? 'recusado' : t.evento === 'PAUSED' ? 'pausado por baixa qualidade' : t.evento === 'DISABLED' ? 'desativado' : t.evento}{t.motivo ? ` · motivo: ${t.motivo}` : ''} · {dth(new Date(t.em))}</li>)}</ul></div> : null; })()}
@@ -98,5 +110,5 @@ export function QuadroWhatsapp({ c, base, org, probs }: { c: Conn; base: string;
       <Resultado c={c} />
       <p className="note"><a href="https://developers.facebook.com/docs/whatsapp/pricing" target="_blank" rel="noreferrer">Preços oficiais da Meta</a> · Crie e escolha templates no próprio Broadcast, no passo de WhatsApp.</p>
     </form>
-  );
+  </>);
 }

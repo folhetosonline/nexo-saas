@@ -3,7 +3,7 @@ import { createHmac, generateKeyPairSync } from 'node:crypto';
 import type { Contato, Passo } from '@/lib/broadcast/canais';
 import { TARIFA_WA, custoBase, lerValor, rotasDisponiveis, tarifaPorDisparo, type EstadoRota } from '@/lib/broadcast/rotas';
 import { limparChave, montarVonage, problemasVonage } from '@/lib/broadcast/vonage';
-import { assinaturaMetaValida, componentesEnvio, lacunas, problemasWa, textoTemplate, type Template } from '@/lib/broadcast/whatsapp';
+import { assinaturaMetaValida, componentesEnvio, lacunas, nexoPronto, numeroAtual, problemasWa, textoTemplate, type Template } from '@/lib/broadcast/whatsapp';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/db', () => ({ db: {}, schema: {} }));
@@ -82,5 +82,20 @@ describe('WhatsApp templates', () => {
     expect(assinaturaMetaValida('seg', corpo, sig)).toBe(true);
     expect(assinaturaMetaValida('outro', corpo, sig)).toBe(false);
     expect(problemasWa({}, {}, true).length).toBe(3);
+  });
+});
+
+describe('chave do número de WhatsApp (teste ou NEXO)', () => {
+  const teste = { phoneNumberId: '1234567', wabaId: '7654321' }, nexo = { ...teste, nexoPhoneNumberId: '1111111', nexoWabaId: '2222222' };
+  it('só libera a NEXO com os dados dela, e o token pode ser o mesmo', () => {
+    expect(nexoPronto(teste, { token: 't' })).toBe(false);
+    expect(nexoPronto(nexo, { token: 't' })).toBe(true);
+    expect(nexoPronto(nexo, {})).toBe(false);
+  });
+  it('sem escolha vale o de teste; com NEXO incompleta não cai no de teste em silêncio', () => {
+    expect(numeroAtual(teste)).toBe('teste');
+    expect(problemasWa(teste, { token: 't' }, true)).toEqual([]);
+    expect(problemasWa({ ...teste, numero: 'nexo' }, { token: 't' }, true).join()).toMatch(/NEXO/);
+    expect(problemasWa({ ...nexo, numero: 'nexo' }, { token: 't' }, true)).toEqual([]);
   });
 });
