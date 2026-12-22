@@ -22,6 +22,7 @@ export async function POST(req: Request) {
   await db.insert(schema.scoreWeights).values({ orgId: o.id, weights: DEFAULT_WEIGHTS });
   await db.insert(schema.topics).values(['Moderfrota', 'hipoteca rural', 'consórcio agro', 'recuperação judicial produtor', 'crédito rural', 'CPR'].map((term) => ({ orgId: o.id, term, modulo: 'agro' })));
   await db.insert(schema.topics).values(['varejo brasileiro', 'atacarejo', 'indústria de alimentos', 'recuperação judicial varejo'].map((term) => ({ orgId: o.id, term, modulo: 'retail' })));
+  await db.insert(schema.topics).values(['saúde suplementar', 'gestão hospitalar', 'clínicas médicas', 'indústria farmacêutica'].map((term) => ({ orgId: o.id, term, modulo: 'hcp' })));
   const res = NextResponse.redirect(new URL('/hub', req.url), 303);
   res.cookies.set(COOKIE, await signSession({ uid: u.id, org: o.id, role: 'admin', name }), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600 });
   return res;

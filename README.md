@@ -3,9 +3,12 @@
 SaaS multi-empresa que junta o **Módulo 1 (Consórcio em Ondas)**, o **Módulo 2 (score Agro-Sense)** e a operação comercial do NEXO Revenue: contatos e contas, pipeline, social listening, cadências, integrações, webhooks e API REST.
 
 ## Hub de módulos
-Depois do login, `/hub` pergunta qual módulo abrir: **NEXO Agro** ou **NEXO Retail e Indústria**. O seletor no canto superior esquerdo troca de módulo em qualquer tela (cookie `nexo_modulo`). Cada módulo é uma entrada em `src/lib/modulos.ts` (nome, cor, categorias de conta e menu).
+Depois do login, `/hub` pergunta qual módulo abrir: **NEXO Agro**, **NEXO Retail e Indústria** ou **NEXO HCP**. O seletor no canto superior esquerdo troca de módulo em qualquer tela (cookie `nexo_modulo`). Cada módulo é uma entrada em `src/lib/modulos.ts` (nome, cor, categorias de conta e menu).
 
 A base é **uma só** para todos os módulos: `/contatos` lista pessoas e empresas com filtros por categoria, setor, empresa, cargo, nível, UF e dados de contato, e exporta em CSV. `/contatos/importar` recebe planilhas em CSV (Google Planilhas, HubSpot, exportação de conexões do LinkedIn): o setor define a categoria, reimportar atualiza sem duplicar e ninguém entra com opt-in marcado.
+
+### NEXO HCP (Health Care Professionals)
+Contas da categoria `saude` (setor "Saúde e farmacêutica") e a tela `/profissionais`, com a base por profissão, especialidade, estado e tipo de estabelecimento. A nomenclatura e as funções que padronizam o texto das planilhas estão em `src/lib/contatos/saude.ts`. Em `contacts`: `profissao`, `especialidades`, `conselho`, `registro` (número-UF), `uf` e `cidade`; em `accounts`: `cnes`, `tipo_estabelecimento` e `cidade`. Profissional sem local de atendimento informado fica na conta "Profissionais de saúde sem vínculo informado".
 
 ## Stack
 Next.js 15 (App Router, server actions) · Postgres (Supabase ou qualquer Postgres) com Drizzle ORM · sessão JWT em cookie httpOnly · cron do Vercel (ou qualquer agendador chamando `/api/cron/*`).
@@ -59,5 +62,5 @@ Assinatura: `sha256=HMAC_SHA256(segredo, "{X-Nexo-Timestamp}.{corpo}")`.
 1. Importe o repositório em vercel.com/new (framework Next.js detectado).
 2. Em Storage, adicione **Neon Postgres** (ou Supabase) ao projeto: a variável `DATABASE_URL` é criada sozinha.
 3. Em Settings > Environment Variables, crie `SESSION_SECRET`, `CRON_SECRET` e `ENCRYPTION_KEY` (cada uma com `openssl rand -base64 32`) e `APP_URL` com a URL do projeto.
-4. Faça o deploy. O script `vercel-build` aplica as migrações, cadastra os municípios-foco e gera o build.
+4. Faça o deploy. O script `vercel-build` (só em produção: a prévia de um branch não mexe no banco) aplica as migrações, cadastra os municípios-foco e gera o build.
 5. Abra `/login`, crie o workspace e, se quiser dados de exemplo, rode `DATABASE_URL=... npm run db:seed -- --demo` localmente.

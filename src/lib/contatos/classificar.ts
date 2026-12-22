@@ -10,6 +10,7 @@ export const SETORES = [
 const TIPO_DO_SETOR: Record<string, TipoConta> = {
   'produção rural': 'produtor', 'agro e insumos': 'agroempresa', 'finanças e seguros': 'instituicao',
   'varejo e e-commerce': 'varejo', 'bens de consumo e alimentos': 'industria', 'indústria e manufatura': 'industria',
+  'saúde e farmacêutica': 'saude',
 };
 export const tipoDoSetor = (setor: string | null | undefined): TipoConta => TIPO_DO_SETOR[(setor ?? '').trim().toLowerCase()] ?? 'outros';
 

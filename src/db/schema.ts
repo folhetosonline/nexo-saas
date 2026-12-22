@@ -4,7 +4,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 export const roleEnum = pgEnum('role', ['admin', 'sdr', 'analista', 'cliente']);
-export const accountTypeEnum = pgEnum('account_type', ['produtor', 'instituicao', 'agroempresa', 'varejo', 'industria', 'outros']);
+export const accountTypeEnum = pgEnum('account_type', ['produtor', 'instituicao', 'agroempresa', 'varejo', 'industria', 'saude', 'outros']);
 export const stageEnum = pgEnum('stage', ['pesquisa', 'qualificada', 'proposta', 'ganha', 'perdida']);
 export const sentimentEnum = pgEnum('sentiment', ['positivo', 'negativo', 'neutro', 'revisar']);
 export const runStatusEnum = pgEnum('run_status', ['rodando', 'ok', 'erro']);
@@ -89,6 +89,10 @@ export const accounts = pgTable('accounts', {
   ibge: integer().references(() => municipalities.ibge),
   setor: text(), // setor econômico (filtro da base); null = não classificado
   uf: text(), // quando a origem só informa o estado; com município, vale o do IBGE
+  cidade: text(), // quando a origem informa a cidade sem o código do IBGE
+  /** NEXO HCP: cadastro no CNES e grupo do tipo de unidade (src/lib/contatos/saude.ts). */
+  cnes: text(),
+  tipoEstabelecimento: text(),
   culture: text(),
   areaHa: integer(),
   carStatus: text(), // ativo | pendente | cancelado | desconhecido
@@ -100,7 +104,8 @@ export const accounts = pgTable('accounts', {
   optOut: boolean().notNull().default(false),
   createdAt: ts(),
   updatedAt: ts(),
-}, (t) => [index('acc_org').on(t.orgId), uniqueIndex('acc_org_cnpj').on(t.orgId, t.cnpj), index('acc_org_type').on(t.orgId, t.type), index('acc_org_nome').on(t.orgId, sql`lower(${t.name})`)]);
+}, (t) => [index('acc_org').on(t.orgId), uniqueIndex('acc_org_cnpj').on(t.orgId, t.cnpj), index('acc_org_type').on(t.orgId, t.type), index('acc_org_nome').on(t.orgId, sql`lower(${t.name})`),
+  index('acc_org_cnes').on(t.orgId, t.cnes).where(sql`${t.cnes} is not null`), index('acc_org_estab').on(t.orgId, t.tipoEstabelecimento).where(sql`${t.tipoEstabelecimento} is not null`)]);
 
 export const contacts = pgTable('contacts', {
   id: uuid().primaryKey().defaultRandom(),
@@ -111,6 +116,13 @@ export const contacts = pgTable('contacts', {
   email: text(),
   phone: text(),
   linkedin: text(),
+  /** NEXO HCP: profissão, especialidades e registro no conselho, na nomenclatura de src/lib/contatos/saude.ts. null = não é (ou não sabemos se é) profissional de saúde. */
+  profissao: text(),
+  especialidades: text().array(),
+  conselho: text(), // CRM, CRO, COREN...
+  registro: text(), // número-UF
+  uf: text(), // onde a pessoa atende; vazio, vale o da empresa
+  cidade: text(),
   /** Id na origem (planilha, CRM): reimportar o mesmo arquivo atualiza em vez de duplicar. */
   externalId: text(),
   whatsappOptIn: boolean().notNull().default(false),
@@ -120,7 +132,8 @@ export const contacts = pgTable('contacts', {
   smsOptInSource: text(),
   source: text().notNull(),
   createdAt: ts(),
-}, (t) => [index('ct_org').on(t.orgId), index('ct_acc').on(t.accountId), uniqueIndex('ct_org_ext').on(t.orgId, t.externalId)]);
+}, (t) => [index('ct_org').on(t.orgId), index('ct_acc').on(t.accountId), uniqueIndex('ct_org_ext').on(t.orgId, t.externalId),
+  index('ct_org_prof').on(t.orgId, t.profissao).where(sql`${t.profissao} is not null`), index('ct_esp').using('gin', t.especialidades)]);
 
 export const opportunities = pgTable('opportunities', {
   id: uuid().primaryKey().defaultRandom(),

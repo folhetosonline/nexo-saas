@@ -42,5 +42,15 @@ export const REGUAS: { id: string; nome: string; descricao: string; publico: 'pr
       { id: 'r4', dia: 9, canal: 'email', condicao: 'sem_resposta', assunto: 'Re: {{empresa}}', texto: 'Olá, {{primeiro_nome}},\n\nRetomo só para saber se o assunto cabe agora ou se é melhor eu voltar no próximo trimestre.\n\n{{vendedor}}\nNEXO\n\nPara não receber mais, use o link de descadastro abaixo.' },
     ],
   },
+  {
+    id: 'hcp-decisor', nome: 'Saúde · Profissional ou unidade (e-mail primeiro)', publico: '', modulo: 'hcp',
+    descricao: 'E-mail curto, convite no LinkedIn e retomada com quem não respondeu. Sem falar de medicamento.',
+    passos: [
+      { id: 'h1', dia: 0, canal: 'email', condicao: 'todos', assunto: '{{primeiro_nome}}, uma pergunta rápida', texto: 'Olá, {{primeiro_nome}},\n\nSou {{vendedor}}, da NEXO. Falo com profissionais e unidades de saúde para entender como escolhem fornecedores e parceiros.\n\nVocê é a pessoa certa para essa conversa, ou prefere me indicar alguém da administração?\n\n{{vendedor}}\nNEXO\n\nPara não receber mais, use o link de descadastro abaixo.' },
+      { id: 'h2', dia: 3, canal: 'li_convite', condicao: 'nao_conectado', texto: '{{primeiro_nome}}, trabalho com profissionais e unidades de saúde e gostaria de acompanhar o seu trabalho. Vamos nos conectar?' },
+      { id: 'h3', dia: 7, canal: 'li_messenger', condicao: 'conectado', texto: 'Obrigado pela conexão, {{primeiro_nome}}. Qual é o melhor horário para uma conversa de 15 minutos, fora do atendimento?' },
+      { id: 'h4', dia: 12, canal: 'email', condicao: 'sem_resposta', assunto: 'Re: uma pergunta rápida', texto: 'Olá, {{primeiro_nome}},\n\nRetomo só para saber se o assunto cabe agora ou se é melhor eu voltar em outro momento.\n\n{{vendedor}}\nNEXO\n\nPara não receber mais, use o link de descadastro abaixo.' },
+    ],
+  },
   { id: 'vazia', nome: 'Régua em branco', publico: '', descricao: 'Comece do zero.', passos: [] },
 ];

@@ -8,6 +8,7 @@ import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
 import { ehTipo, type TipoConta } from '@/lib/modulos';
 import { moduloAtual } from '@/lib/modulo-atual';
+import { CONSELHO_DA_PROFISSAO, PROFISSOES, TIPOS_ESTABELECIMENTO, especialidadesDe, registroDe } from '@/lib/contatos/saude';
 import { createAccount, moveStage } from '@/lib/services';
 import { encrypt, sha256, token } from '@/lib/crypto';
 import { runListening, refreshMunicipality } from '@/lib/jobs';
@@ -29,11 +30,13 @@ const tipoDe = (f: FormData): TipoConta => { const t = str(f, 'type'); return eh
 
 export async function addAccount(f: FormData) {
   const s = await requireSession();
+  const profissao = PROFISSOES.find((p) => p === str(f, 'profissao'));
+  const saude = profissao ? { profissao, conselho: CONSELHO_DA_PROFISSAO[profissao], especialidades: especialidadesDe(str(f, 'especialidade')), registro: registroDe(str(f, 'registro'), str(f, 'ufRegistro')) ?? undefined } : {};
   const acc = await createAccount(s.org, {
     type: tipoDe(f), setor: str(f, 'setor') || undefined, uf: str(f, 'uf').toUpperCase().slice(0, 2) || undefined, name: str(f, 'name'), cnpj: str(f, 'cnpj') || undefined,
     areaHa: numOrU(f, 'areaHa'), culture: str(f, 'culture') || undefined, carStatus: str(f, 'carStatus') || undefined,
-    ruralPortfolioMi: numOrU(f, 'ruralPortfolioMi'), ibge: numOrU(f, 'ibge'), source: str(f, 'source') || 'Cadastro manual',
-    contact: str(f, 'contactName') ? { name: str(f, 'contactName'), role: str(f, 'contactRole'), email: str(f, 'email') || undefined, phone: str(f, 'phone') || undefined, whatsappOptIn: f.get('optin') === 'on', smsOptIn: f.get('smsOptin') === 'on' && !!str(f, 'phone') } : undefined,
+    ruralPortfolioMi: numOrU(f, 'ruralPortfolioMi'), ibge: numOrU(f, 'ibge'), tipoEstabelecimento: TIPOS_ESTABELECIMENTO.find((t) => t === str(f, 'tipoEstabelecimento')), source: str(f, 'source') || 'Cadastro manual',
+    contact: str(f, 'contactName') ? { ...saude, name: str(f, 'contactName'), role: str(f, 'contactRole') || undefined, email: str(f, 'email') || undefined, phone: str(f, 'phone') || undefined, whatsappOptIn: f.get('optin') === 'on', smsOptIn: f.get('smsOptin') === 'on' && !!str(f, 'phone') } : undefined,
   }, s.uid);
   redirect(`/contatos/${acc.id}`);
 }
