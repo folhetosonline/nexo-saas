@@ -31,7 +31,7 @@ export default async function Profissionais() {
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card kpi hi"><span>Profissionais de saúde</span><b>{num(r.n)}</b><small>em {num(r.profissoes.length)} profissões</small></div>
         <div className="card kpi"><span>Com registro no conselho</span><b>{num(r.registro)}</b><small>{pct(r.registro)}</small></div>
-        <div className="card kpi"><span>Com e-mail ou telefone</span><b>{num(r.contato)}</b><small>{pct(r.contato)}</small></div>
+        <div className="card kpi"><span>Com e-mail ou telefone</span><b>{num(r.contato)}</b><small>{pct(r.contato)}, próprio ou do local</small></div>
         <div className="card kpi"><span>Empresas e estabelecimentos</span><b>{num(r.estabelecimentos)}</b><small><Link href="/contatos?cat=saude&aba=empresas">abrir a lista</Link></small></div>
       </div>
       <div className="grid g2e">

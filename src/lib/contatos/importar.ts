@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '@/db';
 import { sha256 } from '../crypto';
+import { baseMudou } from './cache';
 import { tipoDoSetor } from './classificar';
 import { PROFISSOES, SEM_VINCULO, SETOR_SAUDE, TIPOS_ESTABELECIMENTO, type Profissao } from './saude';
 
@@ -26,7 +27,7 @@ const chave = (s: string) => s.trim().toLowerCase();
  * Reimportar o mesmo arquivo atualiza os contatos (externalId) e só completa campos vazios da empresa.
  */
 export async function importarLote(orgId: string, { origem, linhas }: z.infer<typeof Lote>) {
-  return db.transaction(async (tx) => {
+  const total = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'importar:' + orgId}))`);
     // 1. empresas do lote
     const novas = new Map<string, { nome: string; setor?: string; uf?: string; cnpj?: string; cidade?: string; cnes?: string; tipoEstabelecimento?: string }>();
@@ -73,4 +74,6 @@ export async function importarLote(orgId: string, { origem, linhas }: z.infer<ty
     const novos = r.filter((y) => y.novo).length;
     return { novos, atualizados: r.length - novos, repetidos: linhas.length - r.length, empresas: criar.length };
   });
+  baseMudou(orgId);
+  return total;
 }

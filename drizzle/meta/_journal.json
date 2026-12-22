@@ -47,8 +47,15 @@
     {
       "idx": 6,
       "version": "7",
-      "when": 1797965000000,
-      "tag": "0006_prospeccao",
+      "when": 1797967000000,
+      "tag": "0006_base_saude",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797968000000,
+      "tag": "0007_prospeccao",
       "breakpoints": true
     }
   ]
