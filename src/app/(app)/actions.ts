@@ -15,6 +15,8 @@ import { runListening, refreshMunicipality } from '@/lib/jobs';
 import { emit, EVENTS, deliverPending } from '@/lib/webhooks/outbound';
 import { CONSORCIO_PADRAO, simularConsorcio, type ConsorcioInput } from '@/lib/engines/consorcio';
 import { DIMENSIONS } from '@/lib/engines/score';
+import { lerSinal } from '@/lib/engines/listening';
+import { mudarOfertas, ofertasDe } from '@/lib/ofertas';
 
 /** Mensagem única (segredo recém-criado) em cookie httpOnly de 60 s, nunca na URL. */
 async function flash(msg: string) {
@@ -130,6 +132,17 @@ export async function removeTopic(f: FormData) {
   await db.delete(schema.topics).where(and(eq(schema.topics.id, str(f, 'id')), eq(schema.topics.orgId, s.org)));
   revalidatePath('/listening');
 }
+export async function addOferta(f: FormData) {
+  const s = await requireSession(), modulo = await moduloAtual();
+  const nome = str(f, 'nome').slice(0, 120), termos = [...new Set(str(f, 'termos').split(/[,;\n]/).map((t) => t.trim().slice(0, 80)).filter((t) => t.length >= 3))].slice(0, 30);
+  if (nome && termos.length) await mudarOfertas(s.org, (o) => [...o, { id: token(8), modulo, nome, termos, pergunta: str(f, 'pergunta').slice(0, 240) || undefined }]);
+  revalidatePath('/listening');
+}
+export async function removeOferta(f: FormData) {
+  const s = await requireSession(), id = str(f, 'id');
+  await mudarOfertas(s.org, (o) => o.filter((x) => x.id !== id));
+  revalidatePath('/listening');
+}
 export async function reviewSignal(f: FormData) {
   const s = await requireSession();
   await db.update(schema.signals).set({ sentiment: str(f, 'sentiment') as 'positivo', reviewed: true }).where(and(eq(schema.signals.id, str(f, 'sinal')), eq(schema.signals.orgId, s.org)));
@@ -138,9 +151,10 @@ export async function reviewSignal(f: FormData) {
 export async function convertSignal(f: FormData) {
   const s = await requireSession();
   const [sig] = await db.select().from(schema.signals).where(and(eq(schema.signals.id, str(f, 'id')), eq(schema.signals.orgId, s.org)));
+  const leitura = lerSinal(sig, (await ofertasDe(s.org)).filter((o) => o.modulo === sig.modulo));
   const acc = await createAccount(s.org, {
     type: tipoDe(f), name: str(f, 'name') || `A identificar · ${sig.author ?? sig.connector}`,
-    cnpj: str(f, 'cnpj') || undefined, ibge: sig.ibge ?? undefined, source: `Sinal social · ${sig.connector}`, note: `Sinal revisado: ${sig.url ?? ''}\n${sig.body.slice(0, 500)}`,
+    cnpj: str(f, 'cnpj') || undefined, ibge: sig.ibge ?? undefined, source: `Sinal social · ${sig.connector}`, note: `Sinal revisado: ${sig.url ?? ''}\n${sig.body.slice(0, 500)}\n\nRascunho de abordagem (revise antes de usar): ${leitura.gancho}`,
   }, s.uid);
   await db.update(schema.signals).set({ accountId: acc.id, reviewed: true }).where(eq(schema.signals.id, sig.id));
   await emit(s.org, 'signal.converted', { signalId: sig.id, accountId: acc.id });
