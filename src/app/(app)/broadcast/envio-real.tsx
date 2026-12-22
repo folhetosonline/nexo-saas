@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Retorno, lerJson } from './retorno';
 import type { Contato, Passo } from '@/lib/broadcast/canais';
-import { RCS_REAL, errosEnvioReal } from '@/lib/broadcast/envio';
+import { RCS_REAL, errosEnvioReal, linkDe } from '@/lib/broadcast/envio';
 import { brl } from '@/lib/broadcast/rotas';
 import type { Destinatario } from '@/lib/broadcast/teste';
 
@@ -57,7 +57,7 @@ export function EnvioReal({ digitados, passo, alvo, vendedor, podeEnviar, bloque
       {st && !st.configurado && <p className="note">{nome} ainda não conectada ou desligada. Veja em <a href={`/integracoes#${ancora}`}>Integrações</a>.</p>}
       {st?.configurado && (<>
         <p className="note">{st.remetenteRcs === false ? '' : `Sai como card RCS com remetente verificado; sem RCS no aparelho, a ${nome} manda SMS de até ${RCS_REAL.smsMax} caracteres. `}Toda mensagem leva “{RCS_REAL.optout}”.</p>
-        {(st.remetenteRcs === false || (st.remetenteRcs == null && soSms)) && <p className="rC note">⚠ {st.remetenteRcs === false ? `A ${nome} está sem remetente RCS aprovado` : `Os últimos envios pela ${nome} chegaram por SMS`}, então {temVideo ? 'o vídeo e os botões não aparecem: a pessoa recebe um SMS com o link do vídeo' : 'o card e os botões não aparecem: a pessoa recebe só o SMS'}. Para sair como card, o remetente RCS precisa ser aprovado e vinculado na {nome}.</p>}
+        {(st.remetenteRcs === false || (st.remetenteRcs == null && soSms)) && <p className="rC note">⚠ {st.remetenteRcs === false ? `A ${nome} está sem remetente RCS aprovado` : `Os últimos envios pela ${nome} chegaram por SMS`}, então {temVideo || linkDe(passo) ? `${temVideo ? 'o vídeo' : 'a foto'} e os botões não aparecem: a pessoa recebe um SMS com o link` : 'o card e os botões não aparecem: a pessoa recebe só o SMS'}. Para sair como card, o remetente RCS precisa ser aprovado e vinculado na {nome}.</p>}
         {!podeEnviar && <p className="rC note">Seu perfil só visualiza. Disparo real é para administradores e SDRs.</p>}
         {errosReal.map((e) => <p key={e} className="rD note">✕ {e}</p>)}
         {digitados ? (<div className="f" style={{ marginTop: 6 }}><label>Teste sem a base</label>

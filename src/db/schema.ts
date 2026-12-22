@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
+import { customType,
   pgTable, uuid, text, integer, boolean, timestamp, jsonb, numeric, pgEnum, uniqueIndex, index, real,
 } from 'drizzle-orm/pg-core';
 import type { Evidencia, Intencao, Motivo, Passo, Perfil, SinalId } from '../lib/prospeccao/motor';
@@ -370,3 +370,16 @@ export const prospectMessages = pgTable('prospect_messages', {
   createdAt: ts(),
   updatedAt: ts(),
 }, (t) => [uniqueIndex('pm_lead_passo').on(t.leadId, t.passo), index('pm_org_status').on(t.orgId, t.status)]);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+/** Fotos e vídeos que o usuário envia para os broadcasts. Servidos sem login em /m/<id>, porque Twilio, Vonage e Meta precisam baixá-los. */
+export const broadcastMedia = pgTable('broadcast_media', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  nome: text().notNull(),
+  mime: text().notNull(),
+  tamanho: integer().notNull(), // bytes esperados; o vídeo chega em partes
+  pronta: boolean().notNull().default(false),
+  bytes: bytea().notNull(),
+  createdAt: ts(),
+}, (t) => [index('bm_org_midia').on(t.orgId, t.createdAt)]);

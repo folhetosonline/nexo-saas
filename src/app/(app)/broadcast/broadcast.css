@@ -42,6 +42,7 @@
 .bc-card{align-self:flex-start;width:92%;background:#1d2a22;border-radius:14px;overflow:hidden;border:1px solid #2c3d31}
 .bc-card-img{height:110px;display:grid;place-items:center;background:linear-gradient(135deg,#2d5a3a,#7a6a2a);color:#fff;font-weight:600}
 .bc-card-t{padding:10px 12px 2px;font-weight:700;color:#fff}.bc-card-d{padding:0 12px 12px;font-size:13px;color:#cfd8d2}
+a.bc-qr,a.bc-sug{text-decoration:none}
 .bc-sug{border:1px solid #4C8BF5;color:#8fb4ff;border-radius:16px;padding:4px 10px;font-size:12px}
 /* e-mail */
 .bc-mail{background:#f7f7f5;color:#1d1d1b;border-radius:12px;overflow:hidden}

@@ -1,13 +1,14 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import './broadcast.css';
-import { CANAIS, CONDICOES, FORMATOS, LIMITES, LIMITES_MIDIA, MIDIAS, ORDEM_CANAIS, VARIAVEIS, preencher, validar, type CanalId, type Card, type Condicao, type Contato, type Formato, type Passo } from '@/lib/broadcast/canais';
+import { CANAIS, CONDICOES, FORMATOS, LIMITES, LIMITES_MIDIA, LINK_MAX, MIDIAS, ORDEM_CANAIS, VARIAVEIS, midiaDe, preencher, validar, type CanalId, type Card, type Condicao, type Contato, type Formato, type Passo } from '@/lib/broadcast/canais';
 import { CATEGORIAS_CONTA, MODULOS, type ModuloId, type TipoConta } from '@/lib/modulos';
 import { REGUAS as TODAS } from '@/lib/broadcast/reguas';
 import { perfilSimulado, simular, type Simulacao } from '@/lib/broadcast/simulacao';
 import { Preview } from './preview';
 import { RotasRcs } from './rotas-rcs';
 import { EnvioWhatsapp } from './envio-whatsapp';
+import { EscolherMidia } from './escolher-midia';
 import { TesteSemBase } from './teste-sem-base';
 import { contatoDigitado, preenchidos, type Destinatario } from '@/lib/broadcast/teste';
 
@@ -186,11 +187,15 @@ function Editor({ passo, v, amostra, onChange, onRemove }: { passo: Passo; v: { 
     {FORMATOS[passo.canal] && (
       <div className="f"><label>Formato</label>
         <div className="row" style={{ gap: 6 }}>{FORMATOS[passo.canal]!.map((fm) => <button key={fm.id} className="sm" aria-pressed={(passo.formato ?? 'texto') === fm.id} style={(passo.formato ?? 'texto') === fm.id ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined}
-          onClick={() => onChange({ formato: fm.id as Formato, ...(fm.id === 'midia' && !passo.midia ? { midia: 'maquinario' } : {}), ...(fm.id === 'carrossel' && !passo.cards?.length ? { cards: CARDS_PADRAO.map((x) => ({ ...x })) } : {}) })}>{fm.nome}</button>)}</div>
+          onClick={() => onChange({ formato: fm.id as Formato, ...((fm.id === 'midia' || fm.id === 'foto') && !midiaDe(passo.midia, fm.id === 'foto' ? 'foto' : 'video') ? { midia: 'maquinario' } : {}), ...(fm.id === 'foto' && !passo.linkTexto ? { linkTexto: 'Abrir o site' } : {}), ...(fm.id === 'carrossel' && !passo.cards?.length ? { cards: CARDS_PADRAO.map((x) => ({ ...x })) } : {}) })}>{fm.nome}</button>)}</div>
       </div>)}
-    {passo.formato === 'midia' && (
-      <div className="f"><label>Vídeo curto ({passo.canal === 'whatsapp' ? `cabeçalho do template, até ${LIMITES_MIDIA.whatsapp.videoMB} MB` : `card rico, até ${LIMITES_MIDIA.rcs.videoMB} MB`})</label>
-        <select value={passo.midia ?? ''} onChange={(e) => onChange({ midia: e.target.value })}>{Object.entries(MIDIAS).map(([id, m]) => <option key={id} value={id}>{m.nome} · {m.dur} s</option>)}</select></div>)}
+    {passo.formato === 'midia' && <EscolherMidia key={`${passo.id}-v`} tipo="video" valor={passo.midia} onChange={(midia) => onChange({ midia })} rotulo={`Vídeo curto (MP4 de até ${LIMITES_MIDIA.whatsapp.videoMB} MB)`} />}
+    {passo.formato === 'foto' && <EscolherMidia key={`${passo.id}-f`} tipo="foto" valor={passo.midia} onChange={(midia) => onChange({ midia })} rotulo="Foto (JPG ou PNG)" />}
+    {FORMATOS[passo.canal] && passo.formato !== 'carrossel' && (
+      <div className="row">
+        <div className="f" style={{ flex: '2 1 200px' }}><label htmlFor="bc-link">Link do botão{passo.formato === 'foto' ? '' : ' (opcional)'}</label><input id="bc-link" type="url" inputMode="url" value={passo.link ?? ''} onChange={(e) => onChange({ link: e.target.value, ...(passo.linkTexto == null ? { linkTexto: 'Abrir o site' } : {}) })} placeholder="https://www.seusite.com.br" /></div>
+        <div className="f" style={{ flex: '1 1 140px' }}><label htmlFor="bc-linktexto">Texto do botão (até {LINK_MAX.texto})</label><input id="bc-linktexto" value={passo.linkTexto ?? ''} maxLength={LINK_MAX.texto} onChange={(e) => onChange({ linkTexto: e.target.value })} placeholder="Abrir o site" /></div>
+      </div>)}
     {passo.formato === 'carrossel' && <CardsEditor canal={passo.canal as 'whatsapp' | 'rcs'} cards={passo.cards ?? []} onChange={(cards) => onChange({ cards })} />}
     {c.campos.filter((f) => !(passo.formato === 'carrossel' && (passo.canal === 'rcs' || f.id === 'botoes'))).map((f) => {
       if (f.id === 'botoes') return (

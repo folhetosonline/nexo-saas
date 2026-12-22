@@ -86,9 +86,9 @@ export function preencher(t: string, c: Contato, vendedor = 'Equipe NEXO') {
   return t.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => v[k] ?? m);
 }
 
-export type Formato = 'texto' | 'midia' | 'carrossel';
+export type Formato = 'texto' | 'midia' | 'foto' | 'carrossel';
 export type Card = { titulo?: string; texto: string; midia: string; botoes?: string };
-export type Passo = { id: string; dia: number; canal: CanalId; condicao: Condicao; assunto?: string; titulo?: string; texto: string; botoes?: string; formato?: Formato; midia?: string; cards?: Card[]; /** Passo desligado: fica na régua, mas não simula nem envia. */ desligado?: boolean };
+export type Passo = { id: string; dia: number; canal: CanalId; condicao: Condicao; assunto?: string; titulo?: string; texto: string; botoes?: string; formato?: Formato; midia?: string; /** Botão que abre um site. */ link?: string; linkTexto?: string; cards?: Card[]; /** Passo desligado: fica na régua, mas não simula nem envia. */ desligado?: boolean };
 
 /** Mídias de exemplo (vídeos curtos de 6 s gerados do próprio mapa, 640×360, sem áudio). */
 export const MIDIAS: Record<string, { nome: string; video: string; poster: string; dur: number }> = {
@@ -96,14 +96,32 @@ export const MIDIAS: Record<string, { nome: string; video: string; poster: strin
   silos: { nome: 'Silos e armazém em ondas', video: '/broadcast/silos.mp4', poster: '/broadcast/silos.jpg', dur: 6 },
   frota: { nome: 'Frota para a colheita', video: '/broadcast/frota.mp4', poster: '/broadcast/frota.jpg', dur: 6 },
 };
+/**
+ * Mídia de um passo: uma das prontas do NEXO (chave de MIDIAS) ou um arquivo enviado pelo usuário ("m/<id>.mp4|jpg|png", servido em /m/...).
+ * As prontas têm vídeo e foto; o arquivo enviado é uma coisa ou outra.
+ */
+const PROPRIA = /^m\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(mp4|jpg|png)$/;
+export function midiaDe(ref: string | undefined, tipo: 'video' | 'foto'): string | null {
+  if (!ref) return null;
+  if (Object.hasOwn(MIDIAS, ref)) return tipo === 'video' ? MIDIAS[ref].video : MIDIAS[ref].poster;
+  const ext = ref.match(PROPRIA)?.[1];
+  return ext && (ext === 'mp4') === (tipo === 'video') ? `/${ref}` : null;
+}
+export const LINK_MAX = { texto: 20, url: 1000 };
+/** Link do botão: só https, com domínio de verdade. */
+export function linkValido(u: string | undefined): boolean {
+  if (!u || u.length > LINK_MAX.url) return false;
+  try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.includes('.') && !x.username; } catch { return false; }
+}
+
 /** Limites de mídia: WhatsApp (template com cabeçalho de mídia e carrossel de cards) e RCS (card rico e carrossel). */
 export const LIMITES_MIDIA = {
   whatsapp: { cardsMin: 2, cardsMax: 10, cardTexto: 160, cardBotoes: 2, botao: 25, rodape: 60, videoMB: 16 },
   rcs: { cardsMin: 2, cardsMax: 10, cardTitulo: 200, cardTexto: 2000, cardBotoes: 4, botao: 25, videoMB: 100 },
 };
 export const FORMATOS: Partial<Record<CanalId, { id: Formato; nome: string }[]>> = {
-  whatsapp: [{ id: 'texto', nome: 'Texto com botões' }, { id: 'midia', nome: 'Vídeo no cabeçalho' }, { id: 'carrossel', nome: 'Carrossel de mídia' }],
-  rcs: [{ id: 'texto', nome: 'Card rico com imagem' }, { id: 'midia', nome: 'Card com vídeo' }, { id: 'carrossel', nome: 'Carrossel de cards' }],
+  whatsapp: [{ id: 'texto', nome: 'Texto com botões' }, { id: 'midia', nome: 'Vídeo no cabeçalho' }, { id: 'foto', nome: 'Foto com link' }, { id: 'carrossel', nome: 'Carrossel de mídia' }],
+  rcs: [{ id: 'texto', nome: 'Card rico com imagem' }, { id: 'midia', nome: 'Card com vídeo' }, { id: 'foto', nome: 'Foto com link' }, { id: 'carrossel', nome: 'Carrossel de cards' }],
 };
 
 export type Condicao = 'todos' | 'sem_resposta' | 'abriu_sem_resposta' | 'conectado' | 'nao_conectado';
@@ -144,7 +162,13 @@ export function validar(p: Passo, amostra: Contato[]) {
     });
     if (p.canal === 'whatsapp' && cs.length && new Set(cs.map((cd) => MIDIAS[cd.midia]?.video ? 'video' : 'imagem')).size > 1) erros.push('WhatsApp: todos os cards do carrossel precisam do mesmo tipo de mídia');
   }
-  if (p.formato === 'midia' && !MIDIAS[p.midia ?? '']) erros.push('Escolha o vídeo do cabeçalho');
+  if (p.formato === 'midia' && !midiaDe(p.midia, 'video')) erros.push('Escolha o vídeo');
+  if (p.formato === 'foto' && !midiaDe(p.midia, 'foto')) erros.push('Escolha a foto');
+  if (p.formato === 'foto' && !p.link?.trim()) avisos.push('Sem o link do botão, sai só a foto com o texto');
+  if (FORMATOS[p.canal] && p.formato !== 'carrossel' && p.link?.trim()) {
+    if (!linkValido(p.link.trim())) erros.push('O link do botão precisa começar com https://');
+    if (!p.linkTexto?.trim()) erros.push('Escreva o texto do botão do link'); else if (p.linkTexto.trim().length > LINK_MAX.texto) erros.push(`Texto do botão do link: até ${LINK_MAX.texto} caracteres`);
+  }
   if (p.canal === 'email' && !/descadastr|sair da lista|não quer receber/i.test(p.texto)) avisos.push('Inclua a frase de descadastro (o rodapé já leva o link)');
   if (p.canal === 'li_messenger' && p.condicao !== 'conectado') avisos.push('Messenger só chega a conexões: a simulação pula quem não está conectado');
   if (p.canal === 'li_convite' && p.condicao === 'conectado') erros.push('Convite para quem já é conexão não faz sentido');

@@ -124,7 +124,7 @@ export async function temRemetenteRcs(c: TwilioCfg): Promise<boolean | null> {
 
 export type Conteudo = {
   /** Carrossel de cards, cada um com o seu vídeo. */ carousel?: { body: string; cards: { title?: string; body: string; media: string; actions: { type: 'QUICK_REPLY'; title: string; id: string }[] }[] };
-  /** Corpo do card com {{1}}, {{2}}... */ card?: { title?: string; body: string; media?: string[]; actions: { type: 'QUICK_REPLY'; title: string; id: string }[] };
+  /** Corpo do card com {{1}}, {{2}}... */ card?: { title?: string; body: string; media?: string[]; actions: ({ type: 'QUICK_REPLY'; title: string; id: string } | { type: 'URL'; title: string; url: string })[] };
   /** Texto do SMS de reserva com as mesmas variáveis. */ sms: string;
   variaveis: Record<string, string>;
 };

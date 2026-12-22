@@ -4,8 +4,8 @@ import { and, eq } from 'drizzle-orm';
 import { SignJWT, importPKCS8 } from 'jose';
 import { db, schema } from '@/db';
 import { decrypt } from '@/lib/crypto';
-import { MIDIAS, preencher, type Contato, type Passo } from './canais';
-import { RCS_REAL, cardsRcs, textoSms } from './envio';
+import { preencher, type Contato, type Passo } from './canais';
+import { RCS_REAL, cardsRcs, linkDe, midiaRcs, textoSms } from './envio';
 import { e164 } from './twilio';
 import { lerValor } from './rotas';
 import { chaveRetorno } from './retorno';
@@ -113,9 +113,9 @@ export function montarVonage(p: Passo, ct: Contato, vendedor: string, appUrl: st
   const f = (t: string) => preencher(t, ct, vendedor);
   const titulo = f(p.titulo ?? '').slice(0, 200);
   const texto = `${f(p.texto).trim()}\n\n${RCS_REAL.optout}`.slice(0, 2000);
-  const m = MIDIAS[p.midia ?? 'maquinario'] ?? MIDIAS.maquinario;
-  const media = appUrl ? `${appUrl.replace(/\/$/, '')}${p.formato === 'midia' ? m.video : m.poster}` : undefined;
-  const sugestoes = (p.botoes ?? '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4).map((b, i) => ({ type: 'reply', text: b.slice(0, 25), postback_data: `b${i + 1}` }));
+  const media = appUrl ? `${appUrl.replace(/\/$/, '')}${midiaRcs(p)}` : undefined;
+  const link = linkDe(p);
+  const sugestoes: ({ type: string; text: string; postback_data: string; url?: string; description?: string })[] = [...(link ? [{ type: 'open_url', text: link.texto, postback_data: 'link', url: link.url, description: link.texto }] : []), ...(p.botoes ?? '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, link ? 3 : 4).map((b, i) => ({ type: 'reply', text: b.slice(0, 25), postback_data: `b${i + 1}` }))];
   const cards = p.formato === 'carrossel' ? cardsRcs(p, appUrl, f).map((x) => ({ title: x.titulo || 'NEXO', text: x.texto, media_url: x.video, thumbnail_url: x.poster, media_height: 'MEDIUM', media_force_refresh: false, suggestions: x.botoes.map((b) => ({ type: 'reply', text: b.texto, postback_data: b.id })) })) : undefined;
   return { titulo, texto, media, sugestoes, sms: textoSms(p, appUrl, f), ...(cards ? { cards } : {}) };
 }

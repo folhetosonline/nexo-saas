@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { MIDIAS, preencher, type Card, type Contato, type Passo } from '@/lib/broadcast/canais';
-import { textoSms } from '@/lib/broadcast/envio';
+import { MIDIAS, midiaDe, preencher, type Card, type Contato, type Passo } from '@/lib/broadcast/canais';
+import { linkDe, textoSms } from '@/lib/broadcast/envio';
 import type { Fala } from '@/lib/broadcast/agente';
 import { perfilSimulado, type Msg } from '@/lib/broadcast/simulacao';
 
@@ -14,6 +14,7 @@ export function Preview({ passo, c, vendedor, conversa, diretrizes = '' }: { pas
   const [site, setSite] = useState('');
   useEffect(() => setSite(window.location.origin), []);
   const f = (t?: string) => preencher(t ?? '', c, vendedor);
+  const link = linkDe(passo), comMidia = passo.formato === 'midia' || passo.formato === 'foto';
   const pf = perfilSimulado(c), empresa = c.empresa.replace(' (exemplo)', '');
   const [rcsPara, setRcsPara] = useState<string | null>(null), temRcs = pf.rcs || rcsPara === c.id;
   switch (passo.canal) {
@@ -27,11 +28,12 @@ export function Preview({ passo, c, vendedor, conversa, diretrizes = '' }: { pas
               <div className="bc-b out"><small className="bc-tpl">Template · Marketing · carrossel</small><Txt t={f(passo.texto)} /><span className="bc-meta">09:12 ✓✓</span></div>
               <Carrossel cards={passo.cards ?? []} f={f} wa enviar={enviar} />
             </>) : (<>
-              <div className={`bc-b out ${passo.formato === 'midia' ? 'media' : ''}`}>
-                {passo.formato === 'midia' && <Video id={passo.midia} />}
-                <small className="bc-tpl">Template · Marketing{passo.formato === 'midia' ? ' · vídeo no cabeçalho' : ''}</small><Txt t={f(passo.texto)} />
+              <div className={`bc-b out ${comMidia ? 'media' : ''}`}>
+                {passo.formato === 'midia' ? <Video id={passo.midia} /> : passo.formato === 'foto' ? <Foto id={passo.midia} /> : null}
+                <small className="bc-tpl">Template · Marketing{passo.formato === 'midia' ? ' · vídeo no cabeçalho' : passo.formato === 'foto' ? ' · foto no cabeçalho' : ''}</small><Txt t={f(passo.texto)} />
                 <small className="bc-foot">NEXO · responda PARE para não receber</small><span className="bc-meta">09:12 ✓✓</span>
               </div>
+              {link && <a className="bc-qr" href={link.url} target="_blank" rel="noreferrer">↗ {link.texto}</a>}
               {botoes(passo.botoes).map((b) => <button key={b} className="bc-qr" onClick={() => enviar(b)}>↩ {b}</button>)}
             </>)}
           </>)}
@@ -45,11 +47,11 @@ export function Preview({ passo, c, vendedor, conversa, diretrizes = '' }: { pas
             rodape={pf.rcs ? undefined : 'Este aparelho não tem RCS: na régua real ele recebe o SMS. Prévia de como seria num aparelho com RCS.'}
             abertura={(enviar) => passo.formato === 'carrossel' ? <Carrossel cards={passo.cards ?? []} f={f} enviar={enviar} /> : (<>
               <div className="bc-card">
-                {passo.formato === 'midia' ? <Video id={passo.midia} /> : <div className="bc-card-img">🌾 {c.cultura ?? 'Lavoura'} · {c.municipio ?? ''}</div>}
+                {passo.formato === 'midia' ? <Video id={passo.midia} /> : passo.formato === 'foto' ? <Foto id={passo.midia} /> : <div className="bc-card-img">🌾 {c.cultura ?? 'Lavoura'} · {c.municipio ?? ''}</div>}
                 <div className="bc-card-t">{f(passo.titulo)}</div>
                 <div className="bc-card-d"><Txt t={f(passo.texto)} /></div>
               </div>
-              <div className="row" style={{ gap: 6 }}>{botoes(passo.botoes).map((b) => <button key={b} className="bc-sug" onClick={() => enviar(b)}>{b}</button>)}</div>
+              <div className="row" style={{ gap: 6 }}>{link && <a className="bc-sug" href={link.url} target="_blank" rel="noreferrer">↗ {link.texto}</a>}{botoes(passo.botoes).map((b) => <button key={b} className="bc-sug" onClick={() => enviar(b)}>{b}</button>)}</div>
             </>)} />
         ) : (<>
           <div className="bc-ph-body">
@@ -109,9 +111,14 @@ export function Preview({ passo, c, vendedor, conversa, diretrizes = '' }: { pas
 }
 
 function Video({ id }: { id?: string }) {
-  const m = id ? MIDIAS[id] : undefined;
-  if (!m) return <div className="bc-card-img">Escolha um vídeo</div>;
-  return <video className="bc-video" src={m.video} poster={m.poster} autoPlay muted loop playsInline aria-label={`Vídeo: ${m.nome}`} />;
+  const src = midiaDe(id, 'video'), m = id ? MIDIAS[id] : undefined;
+  if (!src) return <div className="bc-card-img">Escolha um vídeo</div>;
+  return <video key={src} className="bc-video" src={src} poster={m?.poster} autoPlay muted loop playsInline aria-label={`Vídeo: ${m?.nome ?? 'enviado por você'}`} />;
+}
+function Foto({ id }: { id?: string }) {
+  const src = midiaDe(id, 'foto');
+  if (!src) return <div className="bc-card-img">Escolha uma foto</div>;
+  return <img className="bc-video" src={src} alt={`Foto: ${(id && MIDIAS[id]?.nome) || 'enviada por você'}`} />;
 }
 
 function Carrossel({ cards, f, wa = false, enviar }: { cards: Card[]; f: (t?: string) => string; wa?: boolean; enviar: (t: string) => void }) {

@@ -1,9 +1,9 @@
-import { MIDIAS, preencher, type Card, type Contato, type Passo } from './canais';
+import { LINK_MAX, MIDIAS, linkValido, midiaDe, preencher, type Card, type Contato, type Passo } from './canais';
 
-type Acao = { type: 'QUICK_REPLY'; title: string; id: string };
+type Acao = { type: 'QUICK_REPLY'; title: string; id: string } | { type: 'URL'; title: string; url: string };
 type ConteudoRcs = {
   card?: { title: string; body: string; media?: string[]; actions: Acao[] };
-  carousel?: { body: string; cards: { title?: string; body: string; media: string; actions: Acao[] }[] };
+  carousel?: { body: string; cards: { title?: string; body: string; media: string; actions: { type: 'QUICK_REPLY'; title: string; id: string }[] }[] };
   sms: string; variaveis: Record<string, string>;
 };
 
@@ -33,7 +33,7 @@ export const RCS_CARROSSEL = { min: 2, max: 10, texto: 160, botoes: 2, botao: 25
 /** Passo que veio do navegador: só os campos conhecidos, como texto. */
 export function limparPasso(p: Passo): Passo {
   return {
-    id: String(p.id ?? 'p'), dia: 0, canal: p.canal, condicao: 'todos', titulo: String(p.titulo ?? ''), texto: String(p.texto ?? ''), botoes: String(p.botoes ?? ''), formato: p.formato, midia: p.midia,
+    id: String(p.id ?? 'p'), dia: 0, canal: p.canal, condicao: 'todos', titulo: String(p.titulo ?? ''), texto: String(p.texto ?? ''), botoes: String(p.botoes ?? ''), formato: p.formato, midia: p.midia ? String(p.midia) : undefined, link: String(p.link ?? '').trim(), linkTexto: String(p.linkTexto ?? '').trim(),
     ...(Array.isArray(p.cards) ? { cards: p.cards.slice(0, 11).map((c) => ({ titulo: String(c?.titulo ?? ''), texto: String(c?.texto ?? ''), midia: String(c?.midia ?? ''), botoes: String(c?.botoes ?? '') })) } : {}),
   };
 }
@@ -63,21 +63,30 @@ export function errosEnvioReal(p: Passo): string[] {
   if ((p.titulo ?? '').length > RCS_REAL.titulo) e.push(`Título passa de ${RCS_REAL.titulo} caracteres.`);
   if (p.texto.length + RCS_REAL.optout.length + 2 > RCS_REAL.corpo) e.push(`Descrição passa de ${RCS_REAL.corpo - RCS_REAL.optout.length - 2} caracteres (limite da Twilio, já contando a frase de descadastro).`);
   const bs = botoesDe(p.botoes);
-  if (bs.length > RCS_REAL.botoes) e.push(`No máximo ${RCS_REAL.botoes} sugestões.`);
+  const maxBs = RCS_REAL.botoes - (p.link?.trim() ? 1 : 0);
+  if (bs.length > maxBs) e.push(`No máximo ${maxBs} sugestões${maxBs < RCS_REAL.botoes ? ' além do botão do link' : ''}.`);
   bs.forEach((b) => b.length > RCS_REAL.botao && e.push(`Sugestão “${b}” passa de ${RCS_REAL.botao} caracteres (limite da Twilio).`));
   return e;
 }
 
+/** Botão do link do passo, se houver um válido. */
+export const linkDe = (p: Passo) => (p.formato !== 'carrossel' && linkValido(p.link?.trim()) && p.linkTexto?.trim() ? { url: p.link!.trim(), texto: p.linkTexto.trim().slice(0, LINK_MAX.texto) } : null);
+
 /** SMS não carrega vídeo: quando o passo tem vídeo, o SMS de reserva leva o link curto dele (/v/maquinario). */
 export function linkVideo(p: Passo, appUrl: string): string | null {
   const id = p.formato === 'midia' ? p.midia : p.formato === 'carrossel' ? p.cards?.[0]?.midia : undefined;
-  return appUrl && id && MIDIAS[id] ? `${appUrl.replace(/\/$/, '')}/v/${id}` : null;
+  const base = appUrl.replace(/\/$/, ''), caminho = midiaDe(id, 'video');
+  return !base || !id || !caminho ? null : Object.hasOwn(MIDIAS, id) ? `${base}/v/${id}` : `${base}${caminho}`;
 }
 export function textoSms(p: Passo, appUrl: string, trocar: (t: string) => string) {
-  const link = linkVideo(p, appUrl), sufixo = `${link ? ` Video: ${link}` : ''} Resp. PARE p/ sair`;
+  const video = linkVideo(p, appUrl), url = linkDe(p)?.url, curto = url && url.length <= 90 ? url : null;
+  const sufixo = `${curto ? ` Veja: ${curto}` : video ? ` Video: ${video}` : ''} Resp. PARE p/ sair`;
   const c0 = p.formato === 'carrossel' ? p.cards?.[0] : undefined, titulo = c0 ? c0.titulo : p.titulo, texto = c0 ? c0.texto : p.texto;
   return `${cortar(trocar(`${titulo ? `${titulo}: ` : ''}${texto.replace(/\s+/g, ' ').trim()}`), RCS_REAL.smsMax - sufixo.length)}${sufixo}`;
 }
+
+/** Vídeo ou foto do card de RCS. Sem escolha, a foto da colheitadeira (como antes). */
+export const midiaRcs = (p: Passo) => (p.formato === 'midia' ? midiaDe(p.midia, 'video') ?? MIDIAS.maquinario.video : midiaDe(p.midia, 'foto') ?? MIDIAS.maquinario.poster);
 
 /** Cards do carrossel com o endereço público do vídeo e a frase de descadastro no último. */
 export function cardsRcs(p: Passo, appUrl: string, trocar: (t: string) => string) {
@@ -101,13 +110,22 @@ export function montarConteudo(p: Passo, appUrl: string): { nomes: string[]; con
     return fim({ carousel: { body: num(p.texto.trim()) || 'NEXO', cards } });
   }
   const titulo = num(p.titulo ?? ''), corpo = num(`${p.texto.trim()}\n\n${RCS_REAL.optout}`);
-  const m = MIDIAS[p.midia ?? 'maquinario'] ?? MIDIAS.maquinario;
-  const media = appUrl ? [`${appUrl.replace(/\/$/, '')}${p.formato === 'midia' ? m.video : m.poster}`] : undefined;
-  const actions = botoesDe(p.botoes).slice(0, RCS_REAL.botoes).map((b, i) => ({ type: 'QUICK_REPLY' as const, title: b.slice(0, RCS_REAL.botao), id: `b${i + 1}` }));
+  const media = appUrl ? [`${appUrl.replace(/\/$/, '')}${midiaRcs(p)}`] : undefined, link = linkDe(p);
+  const actions: Acao[] = [...(link ? [{ type: 'URL' as const, title: link.texto, url: link.url }] : []), ...botoesDe(p.botoes).slice(0, RCS_REAL.botoes - (link ? 1 : 0)).map((b, i) => ({ type: 'QUICK_REPLY' as const, title: b.slice(0, RCS_REAL.botao), id: `b${i + 1}` }))];
   return fim({ card: { title: titulo, body: corpo, ...(media ? { media } : {}), actions } });
 }
 
 /** Valores das variáveis para um contato, na ordem {{1}}, {{2}}... */
 export function valoresPara(nomes: string[], c: Contato, vendedor: string) {
   return Object.fromEntries(nomes.map((k, i) => [String(i + 1), preencher(`{{${k}}}`, c, vendedor).slice(0, 200)]));
+}
+
+/** Por que este passo não sai como mensagem livre. */
+export function errosLivre(p: Passo): string[] {
+  const e: string[] = [], bs = botoesDe(p.botoes);
+  if (p.canal !== 'whatsapp') e.push('Mensagem livre é só para passos de WhatsApp.');
+  if (p.formato === 'carrossel') e.push('O carrossel só sai como template aprovado. Para mensagem livre, use texto, vídeo ou foto.');
+  if (!p.texto.trim()) e.push('Escreva o texto da mensagem.');
+  if (!linkDe(p) && bs.length > 3) e.push('No máximo 3 botões.');
+  return e;
 }

@@ -4,7 +4,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { decrypt, safeEqual } from '@/lib/crypto';
 import { e164 } from './twilio';
-import { MIDIAS, type Card, type Formato } from './canais';
+import { MIDIAS, midiaDe, preencher, type Card, type Contato, type Formato, type Passo } from './canais';
+import { linkDe } from './envio';
 import { lerValor } from './rotas';
 import { chaveRetorno } from './retorno';
 
@@ -84,7 +85,7 @@ const ERROS_WA: Record<number, string> = {
   133010: 'O número de envio ainda não está registrado na Meta.',
   131042: 'A Meta recusou por pagamento: cadastre um cartão na conta do WhatsApp Business (Gerenciador do WhatsApp › Faturamento).',
   131049: 'A Meta segurou esta mensagem de marketing para não saturar a pessoa. Tente outro dia ou use um template de utilidade.',
-  131047: 'Passou a janela de 24 horas: fora dela só sai template aprovado.',
+  131047: 'Esta pessoa não escreveu para o número nas últimas 24 horas. Peça para ela mandar um “oi” e envie de novo, ou use um template aprovado.',
   131056: 'Muitas mensagens seguidas para o mesmo número. Espere um pouco e tente de novo.',
   100: 'A Meta não aceitou os dados do envio. Confira o Phone Number ID no quadro do WhatsApp.',
 };
@@ -115,13 +116,14 @@ export async function listarTemplates(c: WaCfg): Promise<Template[]> {
   return r.data ?? [];
 }
 
-/** Lê um vídeo do próprio NEXO (só os de MIDIAS, nunca um endereço digitado). */
-async function lerVideo(midia: string, appUrl: string) {
-  const m = MIDIAS[midia];
-  if (!m) throw new Error('Escolha um dos vídeos do NEXO.');
-  const r = await fetch(`${appUrl.replace(/\/$/, '')}${m.video}`, { signal: AbortSignal.timeout(20000) });
-  if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('video/')) throw new Error(`Não consegui abrir o vídeo “${m.nome}” (HTTP ${r.status}).`);
-  return { nome: `${midia}.mp4`, bytes: new Uint8Array(await r.arrayBuffer()) };
+/** Lê um vídeo ou foto hospedado no próprio NEXO (pronto ou enviado pelo usuário, nunca um endereço digitado). */
+async function lerMidia(midia: string, tipo: 'video' | 'foto', appUrl: string) {
+  const caminho = midiaDe(midia, tipo);
+  if (!caminho) throw new Error(tipo === 'video' ? 'Escolha o vídeo.' : 'Escolha a foto.');
+  const r = await fetch(`${appUrl.replace(/\/$/, '')}${caminho}`, { signal: AbortSignal.timeout(20000) });
+  const mime = (r.headers.get('content-type') ?? '').split(';')[0];
+  if (!r.ok || !mime.startsWith(tipo === 'video' ? 'video/' : 'image/')) throw new Error(`Não consegui abrir ${tipo === 'video' ? 'o vídeo' : 'a foto'} (HTTP ${r.status}).`);
+  return { nome: caminho.split('/').pop()!, mime, bytes: new Uint8Array(await r.arrayBuffer()) };
 }
 async function lerResposta<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({})) as T & { error?: { message?: string; code?: number; error_user_msg?: string } };
@@ -129,10 +131,10 @@ async function lerResposta<T>(res: Response): Promise<T> {
   return body;
 }
 
-/** Amostra do vídeo para a análise do template (Resumable Upload API): devolve o header_handle. */
-async function amostraVideo(c: WaCfg, midia: string, appUrl: string): Promise<string> {
-  const v = await lerVideo(midia, appUrl), app = await graph<{ id: string }>(c, 'app?fields=id');
-  const q = new URLSearchParams({ file_name: v.nome, file_length: String(v.bytes.length), file_type: 'video/mp4' });
+/** Amostra do vídeo ou da foto para a análise do template (Resumable Upload API): devolve o header_handle. */
+async function amostraMidia(c: WaCfg, midia: string, tipo: 'video' | 'foto', appUrl: string): Promise<string> {
+  const v = await lerMidia(midia, tipo, appUrl), app = await graph<{ id: string }>(c, 'app?fields=id');
+  const q = new URLSearchParams({ file_name: v.nome, file_length: String(v.bytes.length), file_type: v.mime });
   const sessao = await lerResposta<{ id: string }>(await fetch(`${GRAPH}/${app.id}/uploads?${q}`, { method: 'POST', headers: { authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(20000) }));
   const r = await lerResposta<{ h?: string }>(await fetch(`${GRAPH}/${sessao.id}`, { method: 'POST', headers: { authorization: `OAuth ${c.token}`, file_offset: '0' }, body: v.bytes, signal: AbortSignal.timeout(40000) }));
   if (!r.h) throw new Error('A Meta não devolveu o código do vídeo de exemplo.');
@@ -141,12 +143,12 @@ async function amostraVideo(c: WaCfg, midia: string, appUrl: string): Promise<st
 
 /** Sobe um vídeo do NEXO para o número de envio e devolve o id da mídia (usado nos cards do carrossel). */
 export async function subirVideo(c: WaCfg, midia: string, appUrl: string): Promise<string> {
-  const v = await lerVideo(midia, appUrl), f = new FormData();
+  const v = await lerMidia(midia, 'video', appUrl), f = new FormData();
   f.set('messaging_product', 'whatsapp'); f.set('type', 'video/mp4'); f.set('file', new Blob([v.bytes], { type: 'video/mp4' }), v.nome);
   return (await lerResposta<{ id: string }>(await fetch(`${GRAPH}/${c.phoneNumberId}/media`, { method: 'POST', headers: { authorization: `Bearer ${c.token}` }, body: f, signal: AbortSignal.timeout(40000) }))).id;
 }
 
-export type NovoTemplate = { nome: string; categoria: 'MARKETING' | 'UTILITY'; cabecalho?: string; corpo: string; rodape?: string; botoes: string[]; exemplos: Record<string, string>; /** Vídeo no cabeçalho (chave de MIDIAS). */ video?: string; /** Carrossel: cada card com o seu vídeo. */ cards?: Card[] };
+export type NovoTemplate = { nome: string; categoria: 'MARKETING' | 'UTILITY'; cabecalho?: string; corpo: string; rodape?: string; botoes: string[]; exemplos: Record<string, string>; /** Vídeo ou foto no cabeçalho (ver midiaDe). */ video?: string; foto?: string; /** Botão que abre um site. */ link?: { url: string; texto: string }; /** Carrossel: cada card com o seu vídeo. */ cards?: Card[] };
 const OPTOUT_WA = 'Responda PARE para não receber.';
 
 /** Erros do carrossel do WhatsApp que a Meta recusaria. */
@@ -178,23 +180,24 @@ export function componentesTemplate(t: NovoTemplate, amostras: Record<string, st
     { type: 'CAROUSEL', cards: t.cards.map((c) => ({ components: [video(c.midia), { type: 'BODY', text: c.texto.trim() }, respostas((c.botoes ?? '').split('\n').map((b) => b.trim()).filter(Boolean), 2)] })) },
   ];
   const out: unknown[] = [];
-  if (t.video) out.push(video(t.video)); else if (t.cabecalho?.trim()) out.push({ type: 'HEADER', format: 'TEXT', text: t.cabecalho.trim().slice(0, 60) });
+  if (t.video) out.push(video(t.video)); else if (t.foto) out.push({ type: 'HEADER', format: 'IMAGE', example: { header_handle: [amostras[t.foto]] } }); else if (t.cabecalho?.trim()) out.push({ type: 'HEADER', format: 'TEXT', text: t.cabecalho.trim().slice(0, 60) });
   out.push({ type: 'BODY', text: corpo, ...exemplo });
   if (t.rodape?.trim()) out.push({ type: 'FOOTER', text: t.rodape.trim().slice(0, 60) });
-  if (t.botoes.length) out.push(respostas(t.botoes, 10));
+  if (t.link) out.push({ type: 'BUTTONS', buttons: [{ type: 'URL', text: t.link.texto.slice(0, 25), url: t.link.url }, ...respostas(t.botoes, 9).buttons] });
+  else if (t.botoes.length) out.push(respostas(t.botoes, 10));
   return out;
 }
 
 /** Cria o template (texto, vídeo no cabeçalho ou carrossel) para a Meta aprovar. */
 export async function criarTemplate(c: WaCfg, t: NovoTemplate, appUrl: string) {
   const amostras: Record<string, string> = {};
-  for (const id of new Set(t.cards?.length ? t.cards.map((x) => x.midia) : t.video ? [t.video] : [])) amostras[id] = await amostraVideo(c, id, appUrl);
+  for (const id of new Set(t.cards?.length ? t.cards.map((x) => x.midia) : t.video ? [t.video] : t.foto ? [t.foto] : [])) amostras[id] = await amostraMidia(c, id, !t.cards?.length && !t.video && t.foto ? 'foto' : 'video', appUrl);
   return graph<{ id: string; status: string; category: string }>(c, `${c.wabaId}/message_templates`, { name: t.nome, language: 'pt_BR', category: t.cards?.length ? 'MARKETING' : t.categoria, parameter_format: 'NAMED', components: componentesTemplate(t, amostras) });
 }
 
-/** O que o template carrega: carrossel, vídeo no cabeçalho ou só texto/imagem. */
+/** O que o template carrega: carrossel, vídeo ou foto no cabeçalho, ou só texto. */
 export const formatoTemplate = (t: Pick<Template, 'components'>): Formato =>
-  t.components.some((c) => c.type === 'CAROUSEL') ? 'carrossel' : t.components.some((c) => c.type === 'HEADER' && c.format === 'VIDEO') ? 'midia' : 'texto';
+  t.components.some((c) => c.type === 'CAROUSEL') ? 'carrossel' : t.components.some((c) => c.type === 'HEADER' && c.format === 'VIDEO') ? 'midia' : t.components.some((c) => c.type === 'HEADER' && c.format === 'IMAGE') ? 'foto' : 'texto';
 
 /** Lacunas que o template pede: variáveis, mídia do cabeçalho (ou de cada card) e sufixo de botão de link. */
 export type Lacuna = { chave: string; onde: 'header' | 'body' | 'button'; nome: string; tipo: 'texto' | 'imagem' | 'video' | 'documento'; indice?: number; card?: number };
@@ -247,6 +250,25 @@ export async function enviarTemplate(c: WaCfg, p: { to: string; nome: string; id
     messaging_product: 'whatsapp', recipient_type: 'individual', to: p.to.replace(/^\+/, ''), type: 'template',
     template: { name: p.nome, language: { code: p.idioma }, ...(p.componentes.length ? { components: p.componentes } : {}) },
   });
+  return { id: r.messages?.[0]?.id ?? '', status: r.messages?.[0]?.message_status ?? 'accepted' };
+}
+/**
+ * Mensagem livre, sem template: a Meta só entrega a quem escreveu para o número nas últimas 24 horas.
+ * Com link vira botão que abre o site; sem link, os botões de resposta do passo.
+ */
+export function mensagemLivre(p: Passo, ct: Contato, vendedor: string, appUrl: string): Record<string, unknown> {
+  const texto = preencher(p.texto, ct, vendedor).trim().slice(0, 1024), rodape = 'Responda PARE para não receber.', link = linkDe(p), base = appUrl.replace(/\/$/, '');
+  const tipo = p.formato === 'midia' ? 'video' as const : p.formato === 'foto' ? 'foto' as const : null, caminho = tipo && midiaDe(p.midia, tipo);
+  const chave = tipo === 'video' ? 'video' : 'image', midia = caminho ? { link: `${base}${caminho}` } : null;
+  const bs = (p.botoes ?? '').split('\n').map((b) => b.trim()).filter(Boolean).slice(0, 3);
+  const cab = midia ? { header: { type: chave, [chave]: midia } } : {}, comum = { ...cab, body: { text: texto }, footer: { text: rodape } };
+  if (link) return { type: 'interactive', interactive: { type: 'cta_url', ...comum, action: { name: 'cta_url', parameters: { display_text: link.texto, url: link.url } } } };
+  if (bs.length) return { type: 'interactive', interactive: { type: 'button', ...comum, action: { buttons: bs.map((b, i) => ({ type: 'reply', reply: { id: `b${i + 1}`, title: b.slice(0, 20) } })) } } };
+  const cheio = `${texto.slice(0, 1024 - rodape.length - 2)}\n\n${rodape}`;
+  return midia ? { type: chave, [chave]: { ...midia, caption: cheio } } : { type: 'text', text: { body: cheio } };
+}
+export async function enviarLivre(c: WaCfg, to: string, msg: Record<string, unknown>) {
+  const r = await graph<{ messages: { id: string; message_status?: string }[] }>(c, `${c.phoneNumberId}/messages`, { messaging_product: 'whatsapp', recipient_type: 'individual', to: to.replace(/^\+/, ''), ...msg });
   return { id: r.messages?.[0]?.id ?? '', status: r.messages?.[0]?.message_status ?? 'accepted' };
 }
 /** Texto livre: só vale dentro da janela de 24 h depois que o contato escreveu (usado na confirmação do PARE/VOLTAR). */
