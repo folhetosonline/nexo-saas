@@ -11,6 +11,7 @@ export const CATEGORIAS_CONTA = {
   instituicao: { nome: 'Instituição financeira', plural: 'Instituições financeiras', setor: 'Finanças e seguros' },
   varejo: { nome: 'Varejo', plural: 'Varejo', setor: 'Varejo e e-commerce' },
   industria: { nome: 'Indústria', plural: 'Indústria', setor: 'Indústria e manufatura' },
+  saude: { nome: 'Saúde', plural: 'Saúde', setor: 'Saúde e farmacêutica' },
   outros: { nome: 'Outros setores', plural: 'Outros setores', setor: null },
 } as const;
 export type TipoConta = keyof typeof CATEGORIAS_CONTA;
@@ -45,6 +46,14 @@ export const MODULOS = {
     tipos: ['varejo', 'industria'] as TipoConta[],
     menu: [['Operação', [['/visao', '', 'Visão geral']]], COMERCIAL('Social Listening'), PLATAFORMA] as [string, Item[]][],
   },
+  hcp: {
+    nome: 'NEXO HCP',
+    descricao: 'Profissionais de saúde, clínicas, hospitais e indústria farmacêutica.',
+    recursos: ['Profissão, especialidade e registro', 'Pipeline', 'Social Listening', 'Cadências e Broadcast'],
+    cor: '#B7A0E8',
+    tipos: ['saude'] as TipoConta[],
+    menu: [['Operação', [['/visao', '', 'Visão geral'], ['/profissionais', 'HCP', 'Profissionais de saúde']]], COMERCIAL('Social Listening'), PLATAFORMA] as [string, Item[]][],
+  },
 } as const;
 export type ModuloId = keyof typeof MODULOS;
 export const MODULO_IDS = Object.keys(MODULOS) as ModuloId[];
@@ -57,5 +66,5 @@ export function moduloDaRota(path: string): ModuloId | null {
 }
 export const moduloDoTipo = (t: TipoConta): ModuloId | null => MODULO_IDS.find((m) => MODULOS[m].tipos.includes(t)) ?? null;
 
-export const PRODUTOS: Record<string, string> = { consorcio: 'Consórcio', 'agro-sense': 'Agro-Sense', retail: 'Retail e Indústria', geral: 'Geral' };
-export const produtoDoTipo = (t: TipoConta) => t === 'produtor' ? 'consorcio' : t === 'instituicao' || t === 'agroempresa' ? 'agro-sense' : t === 'outros' ? 'geral' : 'retail';
+export const PRODUTOS: Record<string, string> = { consorcio: 'Consórcio', 'agro-sense': 'Agro-Sense', retail: 'Retail e Indústria', hcp: 'Saúde (HCP)', geral: 'Geral' };
+export const produtoDoTipo = (t: TipoConta) => t === 'produtor' ? 'consorcio' : t === 'instituicao' || t === 'agroempresa' ? 'agro-sense' : t === 'saude' ? 'hcp' : t === 'outros' ? 'geral' : 'retail';

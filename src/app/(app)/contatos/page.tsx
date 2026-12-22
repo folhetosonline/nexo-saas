@@ -6,7 +6,7 @@ import { icpFit, temIcp } from '@/lib/engines/icp';
 import { producerScore, regionalScore } from '@/lib/engines/score';
 import { CATEGORIAS_CONTA, MODULOS, TIPOS_CONTA } from '@/lib/modulos';
 import { moduloAtual } from '@/lib/modulo-atual';
-import { empresas, facetas, lerFiltros, paraQuery, pessoas, POR_PAGINA, SEM_SETOR, temFiltro, totais, type Filtros, type Params } from '@/lib/contatos/base';
+import { empresas, facetas, lerFiltros, paraQuery, pessoas, POR_PAGINA, QUALQUER_PROF, SEM_SETOR, temFiltro, totais, type Filtros, type Params } from '@/lib/contatos/base';
 import { NIVEIS } from '@/lib/contatos/classificar';
 import { brl, Head, num, Score, stageLabel } from '@/components/ui';
 import { FormFiltros } from './filtros';
@@ -28,7 +28,8 @@ export default async function Contatos({ searchParams }: { searchParams: Promise
   const s = await requireSession(), sp = await searchParams, modulo = await moduloAtual();
   if (typeof sp.cnpj === 'string') redirect(`/contatos/nova?cnpj=${encodeURIComponent(sp.cnpj)}`);
   const f = lerFiltros(sp), aba = sp.aba === 'empresas' ? 'empresas' : 'pessoas', abaQ: Record<string, string> = aba === 'empresas' ? { aba } : {};
-  const [tot, fac] = await Promise.all([totais(s.org, f), facetas(s.org, f)]);
+  const saude = modulo === 'hcp' || f.prof.length + f.esp.length + f.est.length > 0;
+  const [tot, fac] = await Promise.all([totais(s.org, f), facetas(s.org, f, saude)]);
   const total = tot[aba], paginas = Math.max(1, Math.ceil(total / POR_PAGINA)), pg = Math.min(paginas, Math.max(1, Math.trunc(Number(sp.pg)) || 1));
   const url = (x: Partial<Filtros>, extra: Record<string, string> = {}) => `/contatos?${paraQuery({ ...f, ...x }, { ...abaQ, ...extra })}`;
   const doModulo = [...MODULOS[modulo].tipos], soModulo = f.cat.length === doModulo.length && doModulo.every((t) => f.cat.includes(t));
@@ -39,9 +40,12 @@ export default async function Contatos({ searchParams }: { searchParams: Promise
     ...f.setor.map((v): [string, string] => [nomeSetor(v), url({ setor: f.setor.filter((x) => x !== v) })]),
     ...f.nivel.map((v): [string, string] => [NIVEIS.find((n) => n[0] === v)![1], url({ nivel: f.nivel.filter((x) => x !== v) })]),
     ...f.uf.map((v): [string, string] => [v, url({ uf: f.uf.filter((x) => x !== v) })]),
+    ...(['prof', 'esp', 'est'] as const).flatMap((k) => f[k].map((v): [string, string] => [v === QUALQUER_PROF ? 'Profissionais de saúde' : v, url({ [k]: f[k].filter((x) => x !== v) })])),
     ...f.tem.map((v): [string, string] => [`Com ${TEM.find((x) => x[0] === v)![1]}`, url({ tem: f.tem.filter((x) => x !== v) })]),
     ...(f.real ? [['Sem exemplos', url({ real: false })] as [string, string]] : []),
   ];
+  // Opções de saúde: as mais comuns primeiro; uma já marcada nunca some da lista.
+  const deSaude = (k: 'prof' | 'esp' | 'est') => [...[...fac[k]].filter(([v]) => v).map(([v, n]) => [v!, v!, n] as const), ...f[k].filter((v) => !fac[k].has(v)).map((v) => [v, v === QUALQUER_PROF ? 'Qualquer profissão' : v, undefined] as const)].slice(0, 120);
   const setores = [...fac.setor].filter(([v]) => v != null).map(([v, n]) => [v!, v!, n] as const);
   for (const v of f.setor) if (v !== SEM_SETOR && !fac.setor.has(v)) setores.push([v, v, 0]);
   if (fac.setor.has(null)) setores.push([SEM_SETOR, 'Não classificado', fac.setor.get(null)!]);
@@ -62,6 +66,10 @@ export default async function Contatos({ searchParams }: { searchParams: Promise
           <button className="sm">Aplicar texto</button>
           <Opcoes nome="cat" titulo="Categoria" aberto marcados={f.cat} itens={TIPOS_CONTA.map((t) => [t, CATEGORIAS_CONTA[t].nome, fac.cat.get(t) ?? 0] as const)} />
           <Opcoes nome="setor" titulo="Setor" aberto marcados={f.setor} itens={setores} />
+          {saude && <>
+            <Opcoes nome="prof" titulo="Profissão de saúde" aberto marcados={f.prof} itens={deSaude('prof')} />
+            <Opcoes nome="esp" titulo="Especialidade" marcados={f.esp} itens={deSaude('esp')} />
+            <Opcoes nome="est" titulo="Tipo de estabelecimento" marcados={f.est} itens={deSaude('est')} /></>}
           <Opcoes nome="nivel" titulo="Nível do cargo" marcados={f.nivel} itens={['c-level', 'diretoria', 'gerencia', 'coordenacao', 'analista', 'sem-cargo'].map((v) => [v, NIVEIS.find((n) => n[0] === v)![1], fac.nivel.get(v as never) ?? 0] as const)} />
           <Opcoes nome="uf" titulo="Estado" marcados={f.uf} itens={[...fac.uf].filter(([v]) => v).map(([v, n]) => [v!, v!, n] as const)} />
           <Opcoes nome="tem" titulo="Dados disponíveis" marcados={f.tem} itens={TEM} />
@@ -92,7 +100,7 @@ async function TabelaPessoas({ org, f, pg }: { org: string; f: Filtros; pg: numb
   return (
     <table><thead><tr><th>Nome</th><th>Empresa</th><th>Categoria e setor</th><th>Local</th><th>Contato</th></tr></thead><tbody>
       {rows.map((c) => <tr key={c.id}>
-        <td><b>{c.nome}</b>{c.exemplo && !c.nome.includes('(exemplo)') && <span className="pill" style={{ marginLeft: 6 }}>exemplo</span>}<br /><span className="muted">{c.cargo ?? 'Cargo não informado'}</span></td>
+        <td><b>{c.nome}</b>{c.exemplo && !c.nome.includes('(exemplo)') && <span className="pill" style={{ marginLeft: 6 }}>exemplo</span>}<br /><span className="muted">{c.cargo ?? c.profissao ?? 'Cargo não informado'}</span>{c.profissao && <><br /><span className="note">{[c.cargo && c.profissao, ...(c.especialidades ?? []).slice(0, 3), c.registro && `${c.conselho} ${c.registro}`].filter(Boolean).join(' · ')}</span></>}</td>
         <td><Link href={`/contatos/${c.contaId}`}>{c.empresa}</Link></td>
         <td>{CATEGORIAS_CONTA[c.tipo].nome}<br /><span className="muted">{c.setor ?? 'Setor não classificado'}</span></td>
         <td>{[c.municipio, c.uf].filter(Boolean).join('/') || '—'}</td>
@@ -114,7 +122,7 @@ async function TabelaEmpresas({ org, f, pg }: { org: string; f: Filtros; pg: num
         return <tr key={a.id}>
           <td><Link href={`/contatos/${a.id}`}>{a.name}</Link>{a.isSample && !a.name.includes('(exemplo)') && <span className="pill" style={{ marginLeft: 6 }}>exemplo</span>}
             {(a.areaHa || a.ruralPortfolioMi) ? <><br /><span className="muted">{a.areaHa ? `${num(a.areaHa)} ha${a.culture ? ` · ${a.culture}` : ''}` : `carteira ${brl(a.ruralPortfolioMi! * 1e6)}`}</span></> : null}</td>
-          <td>{CATEGORIAS_CONTA[a.type].nome}<br /><span className="muted">{a.setor ?? 'Setor não classificado'}</span></td>
+          <td>{CATEGORIAS_CONTA[a.type].nome}<br /><span className="muted">{a.tipoEstabelecimento ?? a.setor ?? 'Setor não classificado'}</span></td>
           <td>{[r.municipio, uf].filter(Boolean).join('/') || '—'}</td><td className="n">{num(r.contatos)}</td>
           <td className="n">{icp ? icpFit({ ...icp, uf }, reg) : '—'}</td><td className="n">{icp ? <Score s={producerScore(reg, a.own, a.carStatus)} /> : '—'}</td>
           <td>{stageLabel(r.etapa)}</td><td className="n">{r.valor ? brl(r.valor) : '—'}</td></tr>;

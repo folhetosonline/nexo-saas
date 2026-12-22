@@ -29,7 +29,7 @@ export default async function Hub() {
           </button></form>); })}
       </div>
       <section className="card hub-base" aria-labelledby="hub-base-t">
-        <div><h2 id="hub-base-t">Base de contatos única</h2><p className="muted">{num(soma(TIPOS_CONTA, 'contatos'))} contatos em {num(soma(TIPOS_CONTA, 'empresas'))} empresas, disponíveis nos dois módulos.</p>
+        <div><h2 id="hub-base-t">Base de contatos única</h2><p className="muted">{num(soma(TIPOS_CONTA, 'contatos'))} contatos em {num(soma(TIPOS_CONTA, 'empresas'))} empresas, disponíveis em todos os módulos.</p>
           <div className="row">{TIPOS_CONTA.filter((t) => soma([t], 'empresas')).map((t) => <span className="pill" key={t}>{CATEGORIAS_CONTA[t].plural}: {num(soma([t], 'contatos'))}</span>)}</div></div>
         <form action="/api/modulo" method="post"><input type="hidden" name="ir" value="base" /><button name="modulo" value={atual}>Ver todos os contatos</button></form>
       </section>

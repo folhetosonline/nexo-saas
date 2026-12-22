@@ -31,8 +31,8 @@ export async function indexMap(ibges?: number[]) {
 
 export type AccountInput = {
   type: TipoConta; setor?: string; uf?: string; name: string; cnpj?: string; ibge?: number; culture?: string; areaHa?: number;
-  carStatus?: string; ruralPortfolioMi?: number; source: string; isSample?: boolean;
-  contact?: { name: string; role?: string; email?: string; phone?: string; whatsappOptIn?: boolean; smsOptIn?: boolean };
+  carStatus?: string; ruralPortfolioMi?: number; tipoEstabelecimento?: string; source: string; isSample?: boolean;
+  contact?: { name: string; role?: string; email?: string; phone?: string; whatsappOptIn?: boolean; smsOptIn?: boolean; profissao?: string; especialidades?: string[]; conselho?: string; registro?: string };
   note?: string;
 };
 
@@ -56,7 +56,7 @@ export async function createAccount(orgId: string, a: AccountInput, userId?: str
   const [acc] = await db.insert(schema.accounts).values({
     orgId, type: a.type, name, cnpj, cnae, ibge, setor: a.setor ?? setorPorCnae(cnae) ?? CATEGORIAS_CONTA[a.type].setor, uf,
     culture: a.culture ?? (a.type === 'produtor' && cnae && CNAE_AGRO.some((c) => cnae!.startsWith(c)) ? 'Soja/milho' : null),
-    areaHa: a.areaHa, carStatus: a.carStatus ?? 'desconhecido', ruralPortfolioMi: a.ruralPortfolioMi, enrichment, source: a.source, isSample: a.isSample ?? false,
+    areaHa: a.areaHa, carStatus: a.carStatus ?? 'desconhecido', ruralPortfolioMi: a.ruralPortfolioMi, tipoEstabelecimento: a.tipoEstabelecimento, enrichment, source: a.source, isSample: a.isSample ?? false,
   }).onConflictDoUpdate({ target: [schema.accounts.orgId, schema.accounts.cnpj], set: { updatedAt: new Date() } }).returning();
   if (a.contact) await db.insert(schema.contacts).values({ orgId, accountId: acc.id, ...a.contact, whatsappOptIn: a.contact.whatsappOptIn ?? false, smsOptIn: a.contact.smsOptIn ?? false, ...(a.contact.smsOptIn ? { smsOptInAt: new Date(), smsOptInSource: a.source } : {}), source: a.source });
   const [opp] = await db.insert(schema.opportunities).values({

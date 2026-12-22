@@ -34,7 +34,7 @@ export default async function Conta({ params }: { params: Promise<{ id: string }
 
   return (
     <>
-      <Head title={a.name} sub={<>{m ? `${m.name}/${m.uf}` : a.uf ?? 'Local não informado'} · {CATEGORIAS_CONTA[a.type].nome} · {a.setor ?? 'setor não classificado'} · origem: {a.source}{a.isSample && ' · dado de exemplo'}</>}>
+      <Head title={a.name} sub={<>{m ? `${m.name}/${m.uf}` : [a.cidade, a.uf].filter(Boolean).join('/') || 'Local não informado'} · {CATEGORIAS_CONTA[a.type].nome} · {a.setor ?? 'setor não classificado'}{a.tipoEstabelecimento && ` · ${a.tipoEstabelecimento}`}{a.cnes && ` · CNES ${a.cnes}`} · origem: {a.source}{a.isSample && ' · dado de exemplo'}</>}>
         <Link className="btn" href="/contatos">Voltar</Link>
         {a.type === 'produtor' && <Link className="btn pri" href={`/consorcio?conta=${a.id}`}>Simular consórcio</Link>}
       </Head>
@@ -62,7 +62,7 @@ export default async function Conta({ params }: { params: Promise<{ id: string }
             <button className="sm" style={{ marginTop: 8 }}>Salvar classificação</button></form>
           {receita && <div className="card"><h2>Receita Federal</h2><p className="muted">{receita.razao_social}<br />{receita.cnae_fiscal_descricao}<br />Situação: {receita.descricao_situacao_cadastral}</p>
             {receita.qsa?.length ? <p className="muted">Sócios: {receita.qsa.map((q) => `${q.nome_socio} (${q.qualificacao_socio})`).join('; ')}</p> : null}</div>}
-          <div className="card"><h2>Contatos</h2>{contacts.length === 100 && <p className="note">Mostrando os 100 primeiros. <Link href={`/contatos?empresa=${encodeURIComponent(a.name)}`}>Ver todos na base</Link></p>}{contacts.length ? contacts.map((c) => <div key={c.id} style={{ marginBottom: 12 }}><p style={{ margin: 0 }}>{c.name}<br /><span className="muted">{c.role} {c.email && `· ${c.email}`} {c.whatsappOptIn && '· WhatsApp com opt-in'}</span></p>
+          <div className="card"><h2>Contatos</h2>{contacts.length === 100 && <p className="note">Mostrando os 100 primeiros. <Link href={`/contatos?empresa=${encodeURIComponent(a.name)}`}>Ver todos na base</Link></p>}{contacts.length ? contacts.map((c) => <div key={c.id} style={{ marginBottom: 12 }}><p style={{ margin: 0 }}>{c.name}<br /><span className="muted">{c.role ?? c.profissao} {c.registro && `· ${c.conselho} ${c.registro}`} {c.email && `· ${c.email}`} {c.whatsappOptIn && '· WhatsApp com opt-in'}</span></p>
             <form action={setPhone} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input name="phone" type="tel" inputMode="tel" defaultValue={c.phone ?? ''} placeholder="Celular" aria-label={`Celular de ${c.name}`} style={{ flex: 1 }} /><button className="sm">Salvar celular</button></form>
             {c.smsOptIn
               ? <form action={setSmsOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="0" /><span className="ok note">SMS/RCS com opt-in{c.smsOptInAt ? ` desde ${dt(c.smsOptInAt)}` : ''}{c.smsOptInSource ? ` · ${c.smsOptInSource}` : ''}</span><button className="sm">Retirar opt-in</button></form>

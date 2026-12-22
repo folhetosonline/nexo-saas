@@ -24,7 +24,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <section className="l">
         <div className="brand nexo-brand" style={{ padding: 0, marginBottom: 28 }}><NexoWordmark width={150} /><small>Hub de soluções</small></div>
         <h1>Contexto para cada oportunidade.</h1>
-        <p className="muted" style={{ maxWidth: '46ch', fontSize: 16 }}>NEXO Agro e NEXO Retail e Indústria no mesmo acesso, com uma única base de contatos.</p>
+        <p className="muted" style={{ maxWidth: '46ch', fontSize: 16 }}>NEXO Agro, NEXO Retail e Indústria e NEXO HCP no mesmo acesso, com uma única base de contatos.</p>
       </section>
       <section className="r">
         {signup ? (

@@ -18,7 +18,7 @@ export default async function Broadcast() {
     .orderBy(asc(schema.accounts.createdAt)).limit(2000);
   const ids = contas.map((c) => c.a.id);
   const [cts, ops] = await Promise.all([
-    ids.length ? db.select().from(schema.contacts).where(inArray(schema.contacts.accountId, ids)) : [],
+    ids.length ? db.select().from(schema.contacts).where(inArray(schema.contacts.accountId, ids)).limit(5000) : [],
     ids.length ? db.select({ accountId: schema.opportunities.accountId, stage: schema.opportunities.stage }).from(schema.opportunities).where(inArray(schema.opportunities.accountId, ids)) : [],
   ]);
   const etapa = new Map(ops.map((o) => [o.accountId, o.stage as string]));
