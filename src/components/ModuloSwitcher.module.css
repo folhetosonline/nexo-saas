@@ -14,3 +14,5 @@
 .lista a:hover{background:#ffffff12;color:#ECE8DC}
 .caixa :focus-visible{outline:2px solid #E0B04E;outline-offset:2px}
 @media(max-width:860px){.lista{position:fixed;top:64px;left:8px;right:8px}.aba span{max-width:190px}}
+.caixa .logo{display:block;width:auto;height:32px;padding:5px 9px;border-radius:7px;background:#fff}
+.lista .logo{margin-bottom:5px}

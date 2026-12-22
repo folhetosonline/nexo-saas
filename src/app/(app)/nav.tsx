@@ -1,15 +1,18 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ClienteSwitcher } from '@/components/ClienteSwitcher';
 import { ModuloSwitcher } from '@/components/ModuloSwitcher';
 import { NexoWordmark } from '@/components/NexoWordmark';
+import type { ClienteId } from '@/lib/clientes';
 import { MODULOS, type ModuloId } from '@/lib/modulos';
 
-export function Nav({ name, org, modulo }: { name: string; org: string; modulo: ModuloId }) {
+export function Nav({ name, org, modulo, cliente }: { name: string; org: string; modulo: ModuloId; cliente: ClienteId }) {
   const p = usePathname();
   return (
     <nav className="side" aria-label={MODULOS[modulo].nome}>
       <a href="/hub" className="brand nexo-brand" aria-label="nexo, ir para o hub de módulos"><NexoWordmark width={116} /></a>
+      <div className="mod"><ClienteSwitcher atual={cliente} /></div>
       <div className="mod"><ModuloSwitcher atual={modulo} /></div>
       {MODULOS[modulo].menu.map(([g, items]) => (
         <div key={g} style={{ display: 'contents' }}>

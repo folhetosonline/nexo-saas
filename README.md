@@ -7,6 +7,9 @@ Depois do login, `/hub` pergunta qual módulo abrir: **NEXO Agro**, **NEXO Retai
 
 A base é **uma só** para todos os módulos: `/contatos` lista pessoas e empresas com filtros por categoria, setor, empresa, cargo, nível, UF e dados de contato, e exporta em CSV. `/contatos/importar` recebe planilhas em CSV (Google Planilhas, HubSpot, exportação de conexões do LinkedIn): o setor define a categoria, reimportar atualiza sem duplicar e ninguém entra com opt-in marcado.
 
+### Seletor de cliente
+Acima do seletor de módulo, troca a marca do menu para a do cliente atendido (cookie `nexo_cliente`). A base e as conexões não mudam. Cliente novo: uma entrada em `src/lib/clientes.ts` e o logotipo em `public/clientes/`.
+
 ### NEXO HCP (Health Care Professionals)
 Contas da categoria `saude` (setor "Saúde e farmacêutica") e a tela `/profissionais`, com a base por profissão, especialidade, estado e tipo de estabelecimento. A nomenclatura e as funções que padronizam o texto das planilhas estão em `src/lib/contatos/saude.ts`. Em `contacts`: `profissao`, `especialidades`, `conselho`, `registro` (número-UF), `uf` e `cidade`; em `accounts`: `cnes`, `tipo_estabelecimento` e `cidade`. Profissional sem local de atendimento informado fica na conta "Profissionais de saúde sem vínculo informado".
 

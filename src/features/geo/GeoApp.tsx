@@ -15,6 +15,7 @@ import { CommandFrame } from './hud/CommandFrame';
 import { SourceModal } from './hud/SourceModal';
 import { Tour, endTour, startTour, stepTour } from './hud/Tour';
 import { connectLive } from './live';
+import type { ClienteId } from '@/lib/clientes';
 
 const KEY_LAYER: Record<string, LayerId> = { '1': 'satelite', '2': 'colheita', '3': 'relevo', '4': 'logistica', '5': 'uso' };
 
@@ -59,7 +60,7 @@ function useShortcuts() {
   }, []);
 }
 
-export function GeoApp() {
+export function GeoApp({ cliente }: { cliente: ClienteId }) {
   useShortcuts();
   useEffect(() => { connectLive(); }, []);
   const split = useStore((s) => s.split), splitPos = useStore((s) => s.splitPos), sidebar = useStore((s) => s.sidebar);
@@ -95,7 +96,7 @@ export function GeoApp() {
         </div>
 
         <Tour left={L} />
-        <Sidebar />
+        <Sidebar cliente={cliente} />
         <Inspector />
         <CommandPalette />
         <HelpOverlay />
