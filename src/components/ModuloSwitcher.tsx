@@ -1,19 +1,11 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
 import { MODULOS, MODULO_IDS, type ModuloId } from '@/lib/modulos';
+import { useLista } from './useLista';
 import css from './ModuloSwitcher.module.css';
 
 /** Aba do canto superior esquerdo: mostra o módulo ativo e troca para outro. Usada no menu e no mapa. */
 export function ModuloSwitcher({ atual }: { atual: ModuloId }) {
-  const [aberto, setAberto] = useState(false);
-  const caixa = useRef<HTMLDivElement>(null), botao = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setAberto(false); botao.current?.focus(); } };
-    document.addEventListener('pointerdown', fora); document.addEventListener('keydown', esc, true);
-    return () => { document.removeEventListener('pointerdown', fora); document.removeEventListener('keydown', esc, true); };
-  }, [aberto]);
+  const { aberto, setAberto, caixa, botao } = useLista();
   return (
     <div className={css.caixa} ref={caixa}>
       <button ref={botao} type="button" className={css.aba} aria-expanded={aberto} aria-controls="modulos-lista" aria-label={`Módulo ativo: ${MODULOS[atual].nome}. Trocar de módulo`} onClick={() => setAberto(!aberto)}>

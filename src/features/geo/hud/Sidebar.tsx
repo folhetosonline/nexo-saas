@@ -7,8 +7,10 @@ import { set, useStore } from '../store';
 import { flyToField } from '../map/MapView';
 import { Tip } from './ui';
 import { FiltrosBusca, ResultadosBusca } from './Busca';
+import { ClienteSwitcher } from '@/components/ClienteSwitcher';
 import { ModuloSwitcher } from '@/components/ModuloSwitcher';
 import { NexoWordmark } from '@/components/NexoWordmark';
+import type { ClienteId } from '@/lib/clientes';
 
 /** Tendência de vigor por talhão: NDVI médio na data atual vs 2 imagens antes. Calculado uma vez por data. */
 function useTrends(dateIdx: number) {
@@ -21,7 +23,7 @@ function useTrends(dateIdx: number) {
   }, [dateIdx]);
 }
 
-export const Sidebar = memo(function Sidebar() {
+export const Sidebar = memo(function Sidebar({ cliente }: { cliente: ClienteId }) {
   const open = useStore((s) => s.sidebar), query = useStore((s) => s.query), sel = useStore((s) => s.selection);
   const safraId = useStore((s) => s.safraId), dateIdx = useStore((s) => s.dateIdx);
   const trends = useTrends(dateIdx);
@@ -40,7 +42,7 @@ export const Sidebar = memo(function Sidebar() {
         <a href="/visao" className="nexo-brand min-w-0 flex-1 rounded-md" aria-label="nexo, voltar para a visão geral"><NexoWordmark width={84} color="#e3f8f1" /></a>
         <Tip label="Recolher" keys={['[']}><button className="ctl px-2" aria-label="Recolher painel" onClick={() => set({ sidebar: false })}><PanelLeft size={16} /></button></Tip>
       </header>
-      <div className="px-3 pb-2"><ModuloSwitcher atual="agro" /></div>
+      <div className="flex flex-col gap-1.5 px-3 pb-2"><ClienteSwitcher atual={cliente} /><ModuloSwitcher atual="agro" /></div>
       <div className="px-3 pb-2">
         <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 focus-within:border-line-strong">
           <Search size={14} className="text-fg-3" />

@@ -71,8 +71,8 @@ code.k{font:12px ui-monospace,monospace;background:var(--panel2);padding:2px 6px
 .termos nav.card{margin:20px 0}.termos nav ol{margin:8px 0 0;padding-left:20px}
 .termos table{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}.termos th,.termos td{text-align:left;border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}.termos th{color:var(--mute);font-weight:500}
 
-/* Seletor de módulo no menu */
-.side .mod{margin:12px 0 2px;padding:0 2px}
+/* Seletores de cliente e de módulo no menu */
+.side .mod{margin:12px 0 2px;padding:0 2px}.side .mod+.mod{margin-top:4px}
 @media(min-width:861px){.side:has(.mod [aria-expanded=true]){overflow:visible}}
 
 /* Hub: escolha do módulo depois do login */
@@ -112,4 +112,4 @@ code.k{font:12px ui-monospace,monospace;background:var(--panel2);padding:2px 6px
 .pag{justify-content:space-between;margin-top:12px}.vazio{padding:40px 24px}
 .mapa{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 12px}.mapa select{width:100%}
 @media(max-width:1100px){.base{grid-template-columns:minmax(0,1fr)}.filtros{position:static;max-height:none}.filtros .abre{display:block}.filtros .corpo{margin-top:12px}.filtros .corpo[data-aberto=false]{display:none}}
-@media(max-width:860px){.side .mod{flex:none;margin:0}.shell{align-content:start}}
+@media(max-width:860px){.side .mod,.side .mod+.mod{flex:none;margin:0}.shell{align-content:start}}
