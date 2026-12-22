@@ -14,7 +14,7 @@ const spec = {
     '/api/v1/consorcio': { post: { summary: 'Simula o Consórcio em Ondas' } },
   },
   'x-webhooks': {
-    eventos: ['account.created', 'opportunity.created', 'opportunity.stage_changed', 'signal.created', 'signal.converted', 'score.updated', 'simulation.created'],
+    eventos: ['account.created', 'opportunity.created', 'opportunity.stage_changed', 'signal.created', 'signal.converted', 'score.updated', 'simulation.created', 'lead.replied', 'lead.hot'],
     assinatura: 'Header X-Nexo-Signature: sha256=HMAC_SHA256(secret, `${X-Nexo-Timestamp}.${corpo}`)',
   },
 };

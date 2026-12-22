@@ -20,7 +20,7 @@ export const ehTipo = (v: unknown): v is TipoConta => typeof v === 'string' && v
 
 type Item = [href: string, codigo: string, rotulo: string];
 const COMERCIAL = (radar: string): [string, Item[]] => ['Sales Intelligence', [
-  ['/contatos', 'SYS/01', 'Base de contatos'], ['/pipeline', 'SYS/03', 'Pipeline'], ['/listening', 'SYS/04', radar],
+  ['/contatos', 'SYS/01', 'Base de contatos'], ['/prospeccao', 'SYS/02', 'Prospecção'], ['/pipeline', 'SYS/03', 'Pipeline'], ['/listening', 'SYS/04', radar],
   ['/reunioes', 'SYS/06', 'Cadências e reuniões'], ['/broadcast', 'SYS/07', 'Broadcast']]];
 const PLATAFORMA: [string, Item[]] = ['Plataforma', [['/integracoes', 'API', 'Integrações e webhooks'], ['/configuracoes', '', 'Configurações']]];
 

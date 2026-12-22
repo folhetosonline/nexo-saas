@@ -43,6 +43,13 @@
       "when": 1797964000000,
       "tag": "0005_hcp",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797965000000,
+      "tag": "0006_prospeccao",
+      "breakpoints": true
     }
   ]
 }
