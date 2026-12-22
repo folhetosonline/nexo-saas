@@ -43,8 +43,18 @@ Next.js 15 (App Router, server actions) · Postgres (Supabase ou qualquer Postgr
 
 **LGPD:** toda conta guarda a origem do dado; opt-out bloqueia a cadência; WhatsApp só com opt-in; SCR do produtor só com autorização dele; tokens e chaves de conectores ficam cifrados (AES-256-GCM).
 
+## Prospecção
+`/prospeccao` tem agentes que procuram pessoas **na base do NEXO** (não há raspagem de LinkedIn). Cada agente guarda oferta, perfil (regra obrigatória elimina, preferência soma pontos), sinais de compra e uma sequência de toques. A nota é calculada por regras em `src/lib/prospeccao/motor.ts` e a tela mostra o motivo. Os sinais vêm do listening, pipeline, simulações, formulários e Broadcast.
+
+O NEXO prepara a mensagem, alguém aprova e envia pelo próprio e-mail, LinkedIn, telefone ou WhatsApp (só com opt-in), e marca como enviada. Uma resposta registrada encerra a sequência; quem quer avançar vai para o pipeline e quem pede para sair perde os opt-ins. O cron `/api/cron/prospeccao` roda uma vez por dia. Com `ANTHROPIC_API_KEY`, o Claude sugere o perfil a partir do site, reescreve rascunhos e lê respostas (o Claude Opus 5.6 exige retenção de dados de 30 dias); sem ela valem as regras.
+
+**Servidor MCP:** `POST /api/mcp` com `Authorization: Bearer nexo_...` (chave criada em Integrações). Ferramentas para consultar agentes e leads, criar agente pausado, editar rascunho e registrar resposta. Nenhuma aprova ou envia.
+
+## Leitura comercial no Social Listening
+Cada sinal mostra dor e intenção com o trecho citado, um rascunho de abordagem e, quando há oferta cadastrada no módulo, uma prioridade de 0 a 100: aderência à oferta (35), momento (25), decisão (20) e discussão (20). São regras de texto em `src/lib/engines/listening.ts`, calculadas na leitura: mudar uma oferta recalcula tudo. A prioridade ordena a fila de revisão e não é probabilidade de compra. Notícia e vídeo não recebem dor nem intenção, porque o texto é de quem publicou. As ofertas ficam em `connections.config` (conector `listening-ofertas`), sem migração.
+
 ## Eventos de webhook
-`account.created`, `opportunity.created`, `opportunity.stage_changed`, `signal.created`, `signal.converted`, `score.updated`, `simulation.created`.
+`account.created`, `opportunity.created`, `opportunity.stage_changed`, `signal.created`, `signal.converted`, `score.updated`, `simulation.created`, `lead.replied`, `lead.hot`.
 Assinatura: `sha256=HMAC_SHA256(segredo, "{X-Nexo-Timestamp}.{corpo}")`.
 
 ## Testes

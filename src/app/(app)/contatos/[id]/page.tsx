@@ -75,7 +75,7 @@ export default async function Conta({ params }: { params: Promise<{ id: string }
         <div className="grid" style={{ alignContent: 'start' }}>
           {opp && <div className="card">
             <h2>Oportunidade · {PRODUTOS[opp.product] ?? opp.product}</h2>
-            <form action={setStage} className="row"><input type="hidden" name="id" value={opp.id} /><input type="hidden" name="account" value={a.id} />
+            <form action={setStage} className="row"><input type="hidden" name="opp" value={opp.id} /><input type="hidden" name="account" value={a.id} />
               {STAGES.map(([k, l]) => <button key={k} name="stage" value={k} className={`sm ${opp.stage === k ? 'pri' : ''}`}>{l}</button>)}</form>
             <form action={updateOpp} className="row" style={{ marginTop: 10, alignItems: 'end' }}><input type="hidden" name="id" value={opp.id} /><input type="hidden" name="account" value={a.id} />
               <div className="f"><label htmlFor="value">Valor (R$)</label><input id="value" name="value" type="number" defaultValue={opp.value} /></div>

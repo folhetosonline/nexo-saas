@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   pgTable, uuid, text, integer, boolean, timestamp, jsonb, numeric, pgEnum, uniqueIndex, index, real,
 } from 'drizzle-orm/pg-core';
+import type { Evidencia, Intencao, Motivo, Passo, Perfil, SinalId } from '../lib/prospeccao/motor';
 
 export const roleEnum = pgEnum('role', ['admin', 'sdr', 'analista', 'cliente']);
 export const accountTypeEnum = pgEnum('account_type', ['produtor', 'instituicao', 'agroempresa', 'varejo', 'industria', 'saude', 'outros']);
@@ -309,3 +310,63 @@ export const broadcastMessages = pgTable('broadcast_messages', {
   createdAt: ts(),
   updatedAt: ts(),
 }, (t) => [index('bm_org').on(t.orgId, t.createdAt), uniqueIndex('bm_sid').on(t.providerSid)]);
+
+/** Prospecção: um agente guarda quem procurar, quais sinais importam e a sequência de toques (src/lib/prospeccao/motor.ts). */
+export const prospectAgents = pgTable('prospect_agents', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  ownerId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  modulo: text().notNull(),
+  name: text().notNull(),
+  oferta: text().notNull(), // completa a frase "trabalhamos com ..."
+  agenda: text(), // link de agendamento
+  perfil: jsonb().$type<Perfil>().notNull(),
+  sinais: jsonb().$type<SinalId[]>().notNull(),
+  concorrentes: jsonb().$type<string[]>().notNull().default([]),
+  passos: jsonb().$type<Passo[]>().notNull(),
+  modo: text().$type<'achar' | 'abordar'>().notNull().default('achar'),
+  aprovacao: text().$type<'todas' | 'primeira'>().notNull().default('todas'),
+  limiteDia: integer().notNull().default(20),
+  status: text().$type<'ativo' | 'pausado'>().notNull().default('pausado'),
+  lastRunAt: timestamp({ withTimezone: true }),
+  lastResult: text(),
+  createdAt: ts(),
+  updatedAt: ts(),
+}, (t) => [index('pa_org').on(t.orgId, t.modulo)]);
+
+/** Pessoa da base escolhida por um agente. Uma pessoa pertence a um agente só, para não receber duas sequências. */
+export const prospectLeads = pgTable('prospect_leads', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  agentId: uuid().notNull().references(() => prospectAgents.id, { onDelete: 'cascade' }),
+  contactId: uuid().notNull().references(() => contacts.id, { onDelete: 'cascade' }),
+  accountId: uuid().notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  fit: integer().notNull(),
+  sinal: integer().notNull(),
+  prioridade: integer().notNull(),
+  motivos: jsonb().$type<Motivo[]>().notNull(),
+  evidencias: jsonb().$type<Evidencia[]>().notNull(),
+  status: text().$type<StatusLead>().notNull().default('novo'),
+  passo: integer().notNull().default(0), // próximo passo a preparar
+  proximoEm: timestamp({ withTimezone: true }),
+  conectou: boolean().notNull().default(false),
+  createdAt: ts(),
+  updatedAt: ts(),
+}, (t) => [uniqueIndex('pl_org_contato').on(t.orgId, t.contactId), index('pl_agente').on(t.agentId, t.status, t.prioridade), index('pl_prox').on(t.status, t.proximoEm)]);
+export type StatusLead = 'novo' | 'em_sequencia' | 'respondeu' | 'quente' | 'concluido' | 'descartado' | 'saiu';
+
+export const prospectMessages = pgTable('prospect_messages', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  leadId: uuid().notNull().references(() => prospectLeads.id, { onDelete: 'cascade' }),
+  userId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  passo: integer(), // null = resposta recebida
+  canal: text().notNull(),
+  assunto: text(),
+  texto: text().notNull(),
+  status: text().$type<'rascunho' | 'aprovada' | 'enviada' | 'cancelada' | 'recebida'>().notNull(),
+  intencao: text().$type<Intencao>(),
+  sugestao: text(),
+  createdAt: ts(),
+  updatedAt: ts(),
+}, (t) => [uniqueIndex('pm_lead_passo').on(t.leadId, t.passo), index('pm_org_status').on(t.orgId, t.status)]);
