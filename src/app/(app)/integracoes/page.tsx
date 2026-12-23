@@ -34,7 +34,7 @@ export default async function Integracoes() {
   const twProbs = await diagnosticoTwilio(s.org).catch((e) => [`Erro ao ler a configuração: ${e instanceof Error ? e.message : e}`]);
   return (
     <>
-      <Head title="Integrações, APIs e webhooks" sub="Fontes públicas atualizam o score todo dia; listening coleta a cada 3 horas; leads entram por webhook; eventos saem assinados para o seu CRM, n8n ou Zapier." />
+      <Head title="Integrações, APIs e webhooks" sub="Fontes públicas atualizam o score todo dia; listening coleta uma vez por dia; leads entram por webhook; eventos saem assinados para o seu CRM, n8n ou Zapier." />
       <Flash />
       <div className="card scroll" style={{ marginBottom: 14 }}><h2>Dados públicos (Agro-Sense e enriquecimento)</h2>
         <table><thead><tr><th>Fonte</th><th>Uso e limite</th><th>Estado</th></tr></thead><tbody>

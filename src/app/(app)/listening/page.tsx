@@ -35,7 +35,7 @@ export default async function Listening({ searchParams }: { searchParams: Promis
   const botoes = (itens: readonly (readonly [string, string])[]) => itens.map(([k, rotulo]) => <Link key={k} className={`btn sm ${f === k ? 'pri' : ''}`} aria-current={f === k ? 'page' : undefined} href={url(k)}>{rotulo}</Link>);
   return (
     <>
-      <Head title={`Social Listening · ${pending} sinais esperando revisão`} sub="Coleta a cada 3 horas em fontes públicas e APIs oficiais. Um sinal só vira conta depois de revisado por uma pessoa: valide a evidência antes de abordar.">
+      <Head title={`Social Listening · ${pending} sinais esperando revisão`} sub="Coleta uma vez por dia em fontes públicas e APIs oficiais. Um sinal só vira conta depois de revisado por uma pessoa: valide a evidência antes de abordar.">
         {botoes(REVISAO)}
       </Head>
       <div className="grid g2">
