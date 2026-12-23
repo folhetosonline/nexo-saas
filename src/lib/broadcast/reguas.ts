@@ -54,3 +54,10 @@ export const REGUAS: { id: string; nome: string; descricao: string; publico: 'pr
   },
   { id: 'vazia', nome: 'Régua em branco', publico: '', descricao: 'Comece do zero.', passos: [] },
 ];
+
+/** Texto de partida de um passo novo de WhatsApp: sem ele o passo nasce vazio e não dá para testar. */
+export const WHATSAPP_INICIAL: Record<ModuloId, Pick<Passo, 'texto' | 'botoes' | 'formato' | 'midia'>> = {
+  agro: { texto: 'Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO. Ajudamos produtores a trocar máquina e armazenar sem hipotecar a fazenda, com consórcio em ondas. Posso te mandar uma simulação?', botoes: 'Quero a simulação\nAgora não', formato: 'midia', midia: 'maquinario' },
+  retail: { texto: 'Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO. Reunimos numa base só as empresas, os decisores e os sinais de mercado de cada setor do varejo e da indústria. Posso te mostrar em 20 minutos?', botoes: 'Quero ver\nAgora não', formato: 'texto' },
+  hcp: { texto: 'Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO. Trabalhamos com inteligência comercial para a área da saúde. Posso te mostrar em 20 minutos?', botoes: 'Quero ver\nAgora não', formato: 'texto' },
+};

@@ -70,3 +70,10 @@ describe('enviar do próprio WhatsApp', () => {
     expect(textoProprio(wa, B, f, { comArquivo: true })).toBe(`Oi Ana\n\nVer site: ${rcs.link}`);
   });
 });
+describe('passo de WhatsApp pronto', () => {
+  it('todo módulo tem um texto de partida que passa na validação', async () => {
+    const { WHATSAPP_INICIAL } = await import('@/lib/broadcast/reguas');
+    for (const x of Object.values(WHATSAPP_INICIAL)) expect(validar({ id: 'n', dia: 0, canal: 'whatsapp', condicao: 'todos', ...x }, []).erros).toEqual([]);
+  });
+  it('aviso de tamanho diz quanto o texto chega a ter', () => expect(validar({ id: 'e', dia: 0, canal: 'email', condicao: 'todos', assunto: 'x'.repeat(63), texto: 'descadastre-se' }, []).avisos.join()).toMatch(/chega a 63/));
+});

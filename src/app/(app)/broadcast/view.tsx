@@ -3,12 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import './broadcast.css';
 import { CANAIS, CONDICOES, FORMATOS, LIMITES, LIMITES_MIDIA, LINK_MAX, MIDIAS, ORDEM_CANAIS, VARIAVEIS, midiaDe, preencher, validar, type CanalId, type Card, type Condicao, type Contato, type Formato, type Passo } from '@/lib/broadcast/canais';
 import { CATEGORIAS_CONTA, MODULOS, type ModuloId, type TipoConta } from '@/lib/modulos';
-import { REGUAS as TODAS } from '@/lib/broadcast/reguas';
+import { REGUAS as TODAS, WHATSAPP_INICIAL } from '@/lib/broadcast/reguas';
 import { perfilSimulado, simular, type Simulacao } from '@/lib/broadcast/simulacao';
 import { Preview } from './preview';
 import { RotasRcs } from './rotas-rcs';
 import { EnvioWhatsapp } from './envio-whatsapp';
 import { EscolherMidia } from './escolher-midia';
+import { MeuWhatsapp } from './meu-whatsapp';
 import { TesteSemBase } from './teste-sem-base';
 import { contatoDigitado, preenchidos, type Destinatario } from '@/lib/broadcast/teste';
 
@@ -64,8 +65,16 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
   const add = (canal: CanalId) => {
     const dia = passos.length ? Math.max(...passos.map((p) => p.dia)) + 2 : 0, id = novoId();
     const base: Passo = { id, dia, canal, condicao: canal === 'li_messenger' ? 'conectado' : canal === 'li_convite' ? 'nao_conectado' : passos.length ? 'sem_resposta' : 'todos', texto: '' };
+    if (canal === 'whatsapp') Object.assign(base, WHATSAPP_INICIAL[modulo]);
     if (canal === 'li_convite') base.texto = '{{primeiro_nome}}, acompanho a {{cultura}} em {{municipio}}. Vamos nos conectar?';
     setPassos([...passos, base]); setSelPasso(id); setSim(null);
+  };
+  /** Abre o passo de WhatsApp: escolhe o que já existe (ligando se preciso) ou cria um com texto pronto. */
+  const irParaWhatsapp = () => {
+    const p = passos.find((x) => x.canal === 'whatsapp' && !x.desligado) ?? passos.find((x) => x.canal === 'whatsapp');
+    if (!p) return add('whatsapp');
+    if (p.desligado) up(p.id, { desligado: false });
+    setSelPasso(p.id);
   };
   const remover = (id: string) => { setPassos(passos.filter((p) => p.id !== id)); if (selPasso === id) setSelPasso(null); setSim(null); };
   /** Liga ou desliga o canal inteiro: os passos ficam na régua, mas não simulam nem enviam enquanto desligados. */
@@ -83,9 +92,11 @@ export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modul
         <div className="card">
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
             <h2 style={{ margin: 0 }}>Público</h2>
-            <div className="row" style={{ gap: 6 }}>{([[false, 'Base de contatos'], [true, 'Teste sem a base']] as const).map(([v, t]) => <button key={t} className="sm" aria-pressed={semBase === v} style={semBase === v ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined} onClick={() => { setSemBase(v); setSim(null); setSelContato(null); }}>{t}</button>)}</div>
+            <div className="row" style={{ gap: 6 }}>{([[false, 'Base de contatos'], [true, 'Teste sem a base']] as const).map(([v, t]) => <button key={t} className="sm" aria-pressed={semBase === v} style={semBase === v ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined} onClick={() => { setSemBase(v); setSim(null); setSelContato(null); if (v && passo?.canal !== 'whatsapp' && passo?.canal !== 'rcs') irParaWhatsapp(); }}>{t}</button>)}</div>
           </div>
-          {semBase ? <TesteSemBase linhas={linhas} onLinhas={(l) => { setLinhas(l); setSim(null); }} diretrizes={diretrizes} onDiretrizes={setDiretrizes} passo={passo} podeEscrever={podeEnviar} onTexto={(t) => passo && up(passo.id, t)} /> : (<>
+          {semBase ? (<><TesteSemBase linhas={linhas} onLinhas={(l) => { setLinhas(l); setSim(null); }} diretrizes={diretrizes} onDiretrizes={setDiretrizes} passo={passo} podeEscrever={podeEnviar} onTexto={(t) => passo && up(passo.id, t)} />
+            {passo?.canal === 'whatsapp' && !passo.desligado ? <MeuWhatsapp passo={passo} digitados={linhas} vendedor={vendedor} />
+              : <button className="sm" style={{ marginTop: 10 }} onClick={irParaWhatsapp}>Enviar pelo WhatsApp</button>}</>) : (<>
           <div className="row">
             <select value={tipo} onChange={(e) => { setTipo(e.target.value as typeof tipo); setSim(null); }} aria-label="Tipo de conta"><option value="">Todos os tipos</option>{MODULOS[modulo].tipos.map((t) => <option key={t} value={t}>{CATEGORIAS_CONTA[t].plural}</option>)}</select>
             <select value={uf} onChange={(e) => { setUf(e.target.value); setSim(null); }} aria-label="UF"><option value="">Todas as UFs</option>{ufs.map((u) => <option key={u}>{u}</option>)}</select>

@@ -7,7 +7,6 @@ import type { ModuloId } from '@/lib/modulos';
 import MODELOS from '@/lib/broadcast/templates-nexo.json';
 import { RCS_REAL, errosLivre, linkDe } from '@/lib/broadcast/envio';
 import { TARIFA_DATA, brl, rotasDisponiveis, tarifaPorDisparo } from '@/lib/broadcast/rotas';
-import { MeuWhatsapp } from './meu-whatsapp';
 import { OpcoesMidia, useMidias } from './escolher-midia';
 import { ChipsRotas, useRotas } from './rotas-rcs';
 
@@ -89,7 +88,6 @@ export function EnvioWhatsapp({ modulo, digitados, passo, alvo, vendedor, podeEn
   if (erroRotas) return <p className="rD note">Não deu para ler as rotas de envio: {erroRotas}</p>;
   return (
     <div className="bc-real">
-      <MeuWhatsapp passo={passo} digitados={digitados} vendedor={vendedor} />
       <h3>Envio real (WhatsApp · Cloud API da Meta)</h3>
       {rotas && <ChipsRotas rotas={rotas} canal="whatsapp" chave={chave} />}
       {rotas && !pronta && <p className="note">A rota de WhatsApp está desligada ou sem credenciais. Configure em <a href="/integracoes#whatsapp">Integrações › WhatsApp</a> e ligue a chave.</p>}

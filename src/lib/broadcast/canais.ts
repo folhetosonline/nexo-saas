@@ -146,7 +146,7 @@ export function validar(p: Passo, amostra: Contato[]) {
     if (f.obrigatorio && !t.trim()) { erros.push(`${f.rotulo} vazio`); continue; }
     const n = pior(t);
     if (n > f.max) erros.push(`${f.rotulo}: ${n.toLocaleString('pt-BR')} de ${f.max.toLocaleString('pt-BR')} caracteres (com as variáveis preenchidas)`);
-    else if (f.recomendado && n > f.recomendado) avisos.push(`${f.rotulo} acima do recomendado (${f.recomendado.toLocaleString('pt-BR')})`);
+    else if (f.recomendado && n > f.recomendado) avisos.push(`${f.rotulo} acima do recomendado (${f.recomendado.toLocaleString('pt-BR')}): chega a ${n.toLocaleString('pt-BR')} com os dados do contato mais longo`);
   }
   if ((p.canal === 'whatsapp' || p.canal === 'rcs') && p.formato === 'carrossel') {
     const L = LIMITES_MIDIA[p.canal], cs = p.cards ?? [];
