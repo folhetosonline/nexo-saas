@@ -193,6 +193,7 @@ export const signals = pgTable('signals', {
   modulo: text().notNull().default('agro'),
   publishedAt: timestamp({ withTimezone: true }).notNull(),
   comments: integer().notNull().default(0),
+  likes: integer().notNull().default(0),
   sentiment: sentimentEnum().notNull().default('revisar'),
   sentimentScore: real(),
   reviewed: boolean().notNull().default(false),

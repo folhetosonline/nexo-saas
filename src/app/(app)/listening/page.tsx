@@ -45,7 +45,7 @@ export default async function Listening({ searchParams }: { searchParams: Promis
           {f === 'prioridade' && !ofertas.length && <p className="muted">Cadastre uma oferta em Tópicos monitorados para calcular a prioridade.</p>}
           {achados.length > NA_TELA && <p className="note">Mostrando {NA_TELA} de {achados.length} sinais. Use a busca para chegar aos demais.</p>}
           {sig.length ? sig.map((g) => <div className="post" key={g.id}>
-            <div className="row" style={{ justifyContent: 'space-between' }}><span><span className="pill">{g.topic ?? '—'}</span> {g.l.prioridade != null && <span className="pill">Prioridade {g.l.prioridade}</span>} <span className="muted">{g.connector} · {g.author} · {dt(g.publishedAt)}</span></span><span className={g.sentiment}>{g.sentiment}{g.reviewed ? ' · revisado' : ''}</span></div>
+            <div className="row" style={{ justifyContent: 'space-between' }}><span><span className="pill">{g.topic ?? '—'}</span> {g.l.prioridade != null && <span className="pill">Prioridade {g.l.prioridade}</span>} <span className="muted">{g.connector} · {g.author} · {dt(g.publishedAt)} · {g.comments} coment. · {g.likes} curtidas</span></span><span className={g.sentiment}>{g.sentiment}{g.reviewed ? ' · revisado' : ''}</span></div>
             {g.title && <b>{g.title}</b>}<p>{g.body.slice(0, 600)}</p>
             {g.l.dor && <p className="muted"><b>Dor citada:</b> “{g.l.dor}”</p>}
             {g.l.intencao && <p className="muted"><b>Intenção citada:</b> “{g.l.intencao}”</p>}

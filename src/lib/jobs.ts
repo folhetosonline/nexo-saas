@@ -41,8 +41,8 @@ export async function runListening(orgId: string, connector: string) {
       const cls = classify(`${it.title ?? ''} ${it.body}`);
       const [row] = await db.insert(schema.signals).values({
         orgId, connector, externalId: it.externalId, url: it.url, author: it.author, title: it.title, body: it.body, topic: it.topic, modulo: moduloDo.get(it.topic ?? '') ?? 'agro',
-        publishedAt: it.publishedAt, comments: it.comments ?? 0, sentiment: cls.sentiment, sentimentScore: cls.score, raw: it.raw as object,
-      }).onConflictDoUpdate({ target: [schema.signals.orgId, schema.signals.connector, schema.signals.externalId], set: { comments: it.comments ?? 0 } })
+        publishedAt: it.publishedAt, comments: it.comments ?? 0, likes: it.likes ?? 0, sentiment: cls.sentiment, sentimentScore: cls.score, raw: it.raw as object,
+      }).onConflictDoUpdate({ target: [schema.signals.orgId, schema.signals.connector, schema.signals.externalId], set: { comments: it.comments ?? 0, likes: it.likes ?? 0 } })
         .returning({ id: schema.signals.id, createdAt: schema.signals.createdAt });
       if (row && Date.now() - row.createdAt.getTime() < 60000) { created++; await emit(orgId, 'signal.created', { id: row.id, connector, topic: it.topic, url: it.url }); }
     }

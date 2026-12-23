@@ -4,7 +4,7 @@
  */
 export type Oferta = { id: string; modulo: string; nome: string; termos: string[]; pergunta?: string };
 export type SinalLido = {
-  connector: string; externalId: string; author: string | null; title: string | null; body: string; topic: string | null; publishedAt: Date; comments: number;
+  connector: string; externalId: string; author: string | null; title: string | null; body: string; topic: string | null; publishedAt: Date; comments: number; likes?: number;
 };
 export type Parte = { nome: string; pontos: number; max: number; motivo: string };
 export type Leitura = {
@@ -43,6 +43,9 @@ export const origemDoSinal = (s: Pick<SinalLido, 'connector' | 'externalId'>): L
 
 const LIDERANCA = /\b(ceo|cfo|coo|cto|presidente|diretora?|soci[oa]s?|proprietari[oa]|don[oa]|fundadora?|owner|founder)\b/;
 
+/** Curtir custa menos que comentar: dez curtidas valem um comentário na nota de discussão. */
+export const CURTIDAS_POR_COMENTARIO = 10;
+
 /**
  * Pesos: aderência 35, momento 25, decisão 20, discussão 20.
  * `cargos` são os dos contatos da conta já vinculada ao sinal; sem conta, a decisão fica "a confirmar" e vale 0.
@@ -67,8 +70,9 @@ export function lerSinal(s: SinalLido, ofertas: Oferta[], cargos: string[] = [],
   partes.push({ nome: 'Decisão', max: 20, pontos: lider ? 20 : 0, motivo: lider ? `Conta tem contato em cargo de liderança: ${lider}` : 'A confirmar' });
   if (!lider) falta.push(cargos.length ? 'Nenhum contato de liderança na conta' : 'Quem decide a compra');
 
-  const c = s.comments, discussao = !melhor ? 0 : c >= 100 ? 20 : c >= 50 ? 15 : c >= 10 ? 10 : c > 0 ? 5 : 0;
-  partes.push({ nome: 'Discussão', max: 20, pontos: discussao, motivo: `${c} ${c === 1 ? 'comentário' : 'comentários'} no post` });
+  const c = s.comments, k = s.likes ?? 0, volume = c + k / CURTIDAS_POR_COMENTARIO;
+  const discussao = !melhor ? 0 : volume >= 100 ? 20 : volume >= 50 ? 15 : volume >= 10 ? 10 : volume > 0 ? 5 : 0;
+  partes.push({ nome: 'Discussão', max: 20, pontos: discussao, motivo: `${c} ${c === 1 ? 'comentário' : 'comentários'} e ${k} ${k === 1 ? 'curtida' : 'curtidas'}` });
   return { ...base, prioridade: partes.reduce((n, p) => n + p.pontos, 0), partes, falta };
 }
 

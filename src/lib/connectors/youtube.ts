@@ -14,11 +14,12 @@ export async function youtube(ctx: ListeningCtx): Promise<SignalInput[]> {
     );
     const ids = s.items.map((i) => i.id.videoId).filter(Boolean);
     if (!ids.length) continue;
-    const stats = await http<{ items: { id: string; statistics: { commentCount?: string } }[] }>(`${API}/videos?part=statistics&id=${ids.join(',')}&key=${key}`);
+    const stats = await http<{ items: { id: string; statistics: { commentCount?: string; likeCount?: string } }[] }>(`${API}/videos?part=statistics&id=${ids.join(',')}&key=${key}`);
     const cc = new Map(stats.items.map((v) => [v.id, Number(v.statistics.commentCount ?? 0)]));
+    const lk = new Map(stats.items.map((v) => [v.id, Number(v.statistics.likeCount ?? 0)]));
     for (const v of s.items) {
       const id = v.id.videoId;
-      out.push({ externalId: `video:${id}`, url: `https://www.youtube.com/watch?v=${id}`, author: v.snippet.channelTitle, title: v.snippet.title, body: v.snippet.description || v.snippet.title, topic, publishedAt: new Date(v.snippet.publishedAt), comments: cc.get(id) ?? 0 });
+      out.push({ externalId: `video:${id}`, url: `https://www.youtube.com/watch?v=${id}`, author: v.snippet.channelTitle, title: v.snippet.title, body: v.snippet.description || v.snippet.title, topic, publishedAt: new Date(v.snippet.publishedAt), comments: cc.get(id) ?? 0, likes: lk.get(id) ?? 0 });
       if ((cc.get(id) ?? 0) === 0) continue;
       try {
         const c = await http<{ items: { id: string; snippet: { topLevelComment: { snippet: { textOriginal: string; authorDisplayName: string; publishedAt: string; likeCount: number } }; totalReplyCount: number } }[] }>(
@@ -26,7 +27,7 @@ export async function youtube(ctx: ListeningCtx): Promise<SignalInput[]> {
         );
         for (const t of c.items) {
           const sn = t.snippet.topLevelComment.snippet;
-          out.push({ externalId: `comment:${t.id}`, url: `https://www.youtube.com/watch?v=${id}&lc=${t.id}`, author: sn.authorDisplayName, title: v.snippet.title, body: sn.textOriginal, topic, publishedAt: new Date(sn.publishedAt), comments: t.snippet.totalReplyCount });
+          out.push({ externalId: `comment:${t.id}`, url: `https://www.youtube.com/watch?v=${id}&lc=${t.id}`, author: sn.authorDisplayName, title: v.snippet.title, body: sn.textOriginal, topic, publishedAt: new Date(sn.publishedAt), comments: t.snippet.totalReplyCount, likes: sn.likeCount ?? 0 });
         }
       } catch { /* comentários desativados no vídeo */ }
     }

@@ -1,0 +1,1 @@
+ALTER TABLE "signals" ADD COLUMN IF NOT EXISTS "likes" integer DEFAULT 0 NOT NULL;

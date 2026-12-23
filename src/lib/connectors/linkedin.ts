@@ -18,13 +18,14 @@ export async function linkedin(ctx: ListeningCtx): Promise<SignalInput[]> {
   );
   const out: SignalInput[] = [];
   for (const p of posts.elements) {
-    const c = await http<{ elements: { id: string; message?: { text: string }; created?: { time: number } }[] }>(
+    const c = await http<{ elements: { id: string; message?: { text: string }; created?: { time: number }; likesSummary?: { totalLikes?: number; aggregatedTotalLikes?: number }; commentsSummary?: { totalFirstLevelComments?: number; aggregatedTotalComments?: number } }[] }>(
       `https://api.linkedin.com/rest/socialActions/${encodeURIComponent(p.id)}/comments?count=50`, { headers: h },
     );
     for (const cm of c.elements) {
       const at = new Date(cm.created?.time ?? p.createdAt);
       if (at < ctx.since || !cm.message?.text) continue;
-      out.push({ externalId: cm.id, url: `https://www.linkedin.com/feed/update/${p.id}`, author: 'Comentário na página da empresa', title: (p.commentary ?? '').slice(0, 120), body: cm.message.text, topic: ctx.topics.find((t) => contemTermo(cm.message!.text, t)), publishedAt: at });
+      out.push({ externalId: cm.id, url: `https://www.linkedin.com/feed/update/${p.id}`, author: 'Comentário na página da empresa', title: (p.commentary ?? '').slice(0, 120), body: cm.message.text, topic: ctx.topics.find((t) => contemTermo(cm.message!.text, t)), publishedAt: at,
+        comments: cm.commentsSummary?.aggregatedTotalComments ?? cm.commentsSummary?.totalFirstLevelComments ?? 0, likes: cm.likesSummary?.aggregatedTotalLikes ?? cm.likesSummary?.totalLikes ?? 0 });
     }
   }
   return out;

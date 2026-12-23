@@ -64,6 +64,13 @@
       "when": 1797976900000,
       "tag": "0008_broadcast_media",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798050000000,
+      "tag": "0009_signal_likes",
+      "breakpoints": true
     }
   ]
 }

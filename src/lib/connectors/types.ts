@@ -1,6 +1,6 @@
 export type SignalInput = {
   externalId: string; url?: string; author?: string; title?: string; body: string;
-  topic?: string; publishedAt: Date; comments?: number; raw?: unknown;
+  topic?: string; publishedAt: Date; comments?: number; likes?: number; raw?: unknown;
 };
 
 export type ListeningCtx = { topics: string[]; since: Date; config: Record<string, unknown>; secret?: string | null };
