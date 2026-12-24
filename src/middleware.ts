@@ -21,6 +21,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Link curto do vídeo no SMS (/v/...), fotos e vídeos enviados (/m/...) e mídias públicas (jpg/mp4) ficam fora do login: a Twilio precisa baixá-las para o card RCS.
-  matcher: ['/((?!login|api|_next|favicon.ico|icon.svg|apple-icon.png|broadcast/[\\w-]+\\.(?:jpg|mp4)$|v/[\\w-]+$|m/[\\w-]+\\.(?:mp4|jpg|png)$).+)'],
+  // Link curto do vídeo no SMS (/v/...), encarte público (/e/...), fotos e vídeos enviados (/m/...) e mídias públicas (jpg/mp4) ficam fora do login: a Twilio precisa baixá-las para o card RCS.
+  matcher: ['/((?!login|api|_next|favicon.ico|icon.svg|apple-icon.png|broadcast/[\\w-]+\\.(?:jpg|mp4)$|v/[\\w-]+$|e/[\\w-]+$|m/[\\w-]+\\.(?:mp4|jpg|png)$).+)'],
 };

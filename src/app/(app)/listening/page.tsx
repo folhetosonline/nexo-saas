@@ -8,6 +8,7 @@ import { moduloAtual } from '@/lib/modulo-atual';
 import { dt, dth, Head } from '@/components/ui';
 import { lerSinal, semAcento } from '@/lib/engines/listening';
 import { ofertasDe } from '@/lib/ofertas';
+import { revisaoDe } from '@/lib/revisao';
 import { addOferta, addTopic, convertSignal, removeOferta, removeTopic, reviewSignal, runConnectorNow } from '../actions';
 
 const LIDOS = 1000, NA_TELA = 100;
@@ -20,12 +21,12 @@ export default async function Listening({ searchParams }: { searchParams: Promis
   const modulo = await moduloAtual();
   const { raw: _raw, ...colunas } = getTableColumns(schema.signals);
   const where = [eq(schema.signals.orgId, s.org), eq(schema.signals.modulo, modulo), gte(schema.signals.publishedAt, since)];
-  const [lidos, todasOfertas] = await Promise.all([db.select(colunas).from(schema.signals).where(and(...where)).orderBy(desc(schema.signals.publishedAt)).limit(LIDOS), ofertasDe(s.org)]);
+  const [lidos, todasOfertas, { pesos }] = await Promise.all([db.select(colunas).from(schema.signals).where(and(...where)).orderBy(desc(schema.signals.publishedAt)).limit(LIDOS), ofertasDe(s.org), revisaoDe(s.org, modulo)]);
   const ofertas = todasOfertas.filter((o) => o.modulo === modulo);
   const contas = [...new Set(lidos.flatMap((g) => g.accountId ?? []))], cargos = new Map<string, string[]>();
   if (contas.length) for (const c of await db.select({ conta: schema.contacts.accountId, cargo: schema.contacts.role }).from(schema.contacts).where(and(eq(schema.contacts.orgId, s.org), inArray(schema.contacts.accountId, contas))))
     if (c.cargo) cargos.set(c.conta, [...(cargos.get(c.conta) ?? []), c.cargo]);
-  const achados = lidos.map((g) => ({ ...g, l: lerSinal(g, ofertas, cargos.get(g.accountId ?? '')) }))
+  const achados = lidos.map((g) => ({ ...g, l: lerSinal(g, ofertas, cargos.get(g.accountId ?? ''), undefined, pesos) }))
     .filter((g) => (f !== 'revisar' || !g.reviewed) && (f !== 'dor' || g.l.dor) && (f !== 'intencao' || g.l.intencao) && (!q || semAcento([g.title, g.body, g.author, g.topic].join(' ')).includes(semAcento(q))));
   if (f === 'prioridade') achados.sort((a, b) => (b.l.prioridade ?? 0) - (a.l.prioridade ?? 0));
   const sig = achados.slice(0, NA_TELA), url = (k: string) => `/listening?${new URLSearchParams({ ...(k !== 'todos' && { f: k }), ...(q && { q }) })}`;
@@ -35,7 +36,7 @@ export default async function Listening({ searchParams }: { searchParams: Promis
   const botoes = (itens: readonly (readonly [string, string])[]) => itens.map(([k, rotulo]) => <Link key={k} className={`btn sm ${f === k ? 'pri' : ''}`} aria-current={f === k ? 'page' : undefined} href={url(k)}>{rotulo}</Link>);
   return (
     <>
-      <Head title={`Social Listening · ${pending} sinais esperando revisão`} sub="Coleta a cada 3 horas em fontes públicas e APIs oficiais. Um sinal só vira conta depois de revisado por uma pessoa: valide a evidência antes de abordar.">
+      <Head title={`Social Listening · ${pending} sinais esperando revisão`} sub="Coleta diária em fontes públicas e APIs oficiais. Um sinal só vira conta depois de revisado por uma pessoa: valide a evidência antes de abordar.">
         {botoes(REVISAO)}
       </Head>
       <div className="grid g2">

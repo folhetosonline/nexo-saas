@@ -80,6 +80,7 @@ code.k{font:12px ui-monospace,monospace;background:var(--panel2);padding:2px 6px
 .hub header{justify-content:space-between}
 .hub h1{font-size:clamp(28px,3.6vw,44px);margin-top:clamp(8px,4vh,48px)}
 .hub-mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.hub-linha h2{font-size:20px;margin:0}.hub-linha>p{margin:4px 0 12px}
 .hub-mods form{display:grid}
 .hub-mods button{display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:left;padding:26px;min-height:290px;border-radius:var(--radius);background:linear-gradient(160deg,color-mix(in srgb,var(--cor) 16%,var(--panel)),var(--panel) 62%);font-weight:400;transition:border-color .15s}
 .hub-mods button:hover{border-color:var(--cor)}
@@ -113,3 +114,14 @@ code.k{font:12px ui-monospace,monospace;background:var(--panel2);padding:2px 6px
 .mapa{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 12px}.mapa select{width:100%}
 @media(max-width:1100px){.base{grid-template-columns:minmax(0,1fr)}.filtros{position:static;max-height:none}.filtros .abre{display:block}.filtros .corpo{margin-top:12px}.filtros .corpo[data-aberto=false]{display:none}}
 @media(max-width:860px){.side .mod,.side .mod+.mod{flex:none;margin:0}.shell{align-content:start}}
+
+/* CDP, Encarte Vivo e Radar */
+.colunas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start}
+.tendencia{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.tendencia:last-of-type{border:0}.tendencia .muted{grid-column:1/-1}
+.pesos input{width:84px}
+.oferta-linha{border-top:1px solid var(--line);padding:12px 0}.oferta-linha .f{margin:0;flex:1;min-width:120px}.oferta-linha input{width:100%}
+.oferta-linha img{width:44px;height:44px;border-radius:8px;object-fit:cover}
+.qr svg{display:block;width:100%;max-width:200px;height:auto;border-radius:10px}
+.f>input,.f>select{width:100%}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpis .card{padding:12px 14px}}

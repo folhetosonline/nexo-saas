@@ -5,7 +5,8 @@ import { ARQUIVO, tipoDoArquivo } from '@/lib/broadcast/arquivo';
 import { Retorno, lerJson } from './retorno';
 
 export type Midia = { ref: string; nome: string; tipo: 'video' | 'foto' };
-const API = '/api/broadcast/midia', MUDOU = 'nexo:midias';
+const API = '/api/broadcast/midia';
+export const MUDOU = 'nexo:midias';
 
 /** Fotos e vídeos enviados pela empresa. Todas as telas que usam a lista se atualizam juntas. */
 export function useMidias() {
@@ -33,7 +34,7 @@ async function reduzir(f: File): Promise<Blob> {
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
   return new Promise((ok) => c.toBlob((b) => ok(b ?? f), 'image/jpeg', 0.86));
 }
-async function subir(f: File, tipo: 'video' | 'foto', andamento: (pct: number) => void): Promise<Midia> {
+export async function subir(f: File, tipo: 'video' | 'foto', andamento: (pct: number) => void): Promise<Midia> {
   const t = tipoDoArquivo(new Uint8Array(await f.slice(0, 16).arrayBuffer()));
   if (!t || (t.ext === 'mp4') !== (tipo === 'video')) throw new Error(tipo === 'video' ? 'Escolha um vídeo MP4.' : 'Escolha uma foto JPG ou PNG.');
   const b = tipo === 'foto' ? await reduzir(f) : f, max = tipo === 'video' ? ARQUIVO.video : ARQUIVO.foto;

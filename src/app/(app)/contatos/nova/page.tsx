@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { requireSession } from '@/lib/auth';
-import { CATEGORIAS_CONTA, MODULOS, TIPOS_CONTA } from '@/lib/modulos';
+import { CATEGORIAS_CONTA, MODULOS, TIPOS_CONTA, linhaB2C } from '@/lib/modulos';
 import { moduloAtual } from '@/lib/modulo-atual';
 import { SETORES } from '@/lib/contatos/classificar';
 import { ESPECIALIDADES, PROFISSOES, TIPOS_ESTABELECIMENTO } from '@/lib/contatos/saude';
@@ -12,7 +13,8 @@ export const metadata = { title: 'Nova conta · NEXO' };
 export default async function NovaConta({ searchParams }: { searchParams: Promise<{ cnpj?: string }> }) {
   await requireSession();
   const { cnpj: cnpjNovo = '' } = await searchParams, modulo = await moduloAtual(), agro = modulo === 'agro', hcp = modulo === 'hcp';
-  const doModulo = MODULOS[modulo].tipos, tipos = [...doModulo, ...TIPOS_CONTA.filter((t) => !doModulo.includes(t))];
+  if (linhaB2C(modulo)) redirect('/audiencias');
+  const doModulo = MODULOS[modulo].tipos, tipos = [...doModulo, ...TIPOS_CONTA.filter((t) => !doModulo.includes(t) && t !== 'consumidor')];
   return (
     <>
       <Head title="Nova conta" sub="Informe o CNPJ e a Receita Federal completa o cadastro. A conta entra no pipeline na etapa Pesquisa."><Link className="btn" href="/contatos">Voltar</Link></Head>

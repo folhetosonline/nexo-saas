@@ -10,6 +10,15 @@ A base é **uma só** para todos os módulos: `/contatos` lista pessoas e empres
 ### Seletor de cliente
 Acima do seletor de módulo, troca a marca do menu para a do cliente atendido (cookie `nexo_cliente`). A base e as conexões não mudam. Cliente novo: uma entrada em `src/lib/clientes.ts` e o logotipo em `public/clientes/`.
 
+### NEXO CDP e Audiências e NEXO Encarte Vivo (B2C)
+
+O hub separa B2B (Agro, Varejo e Indústria, Saúde) de B2C (CDP e Audiências, Encarte Vivo). O consumidor é um contato da base única, sob uma conta `consumidor` por organização, com o perfil em `contact_profiles` (idade, classe, gosta, quer, para quando, engajamento e consentimento).
+
+- `/audiencias`: celular (ou e-mail) identifica a pessoa, então ela não duplica. Segmentos salvos guardam o filtro, não a lista, e abrem no Broadcast com `?seg=`. Canal só liga com a origem da autorização.
+- `/encartes`: lista de ofertas colada vira encarte; a página pública é `/e/<slug>` (vídeo interativo, realidade aumentada no navegador, cupom e rota). A RA prende as ofertas em volta da pessoa pelo giro do celular; ela não reconhece o papel impresso. A posição do cliente é usada só no aparelho e não chega ao servidor.
+- Cupom: perto da loja vale hoje, longe vale até amanhã, sem localização vale até o fim do encarte. A baixa é feita no caixa, em `/encartes`.
+- `/radar` (todos os módulos): Web (RSS), Redes (YouTube, Reddit, LinkedIn, Instagram) e Academia (Crossref), com variação contra o período anterior, revisão mensal dos pesos do score e teste de ganchos.
+
 ### NEXO HCP (Health Care Professionals)
 Contas da categoria `saude` (setor "Saúde e farmacêutica") e a tela `/profissionais`, com a base por profissão, especialidade, estado e tipo de estabelecimento. A nomenclatura e as funções que padronizam o texto das planilhas estão em `src/lib/contatos/saude.ts`. Em `contacts`: `profissao`, `especialidades`, `conselho`, `registro` (número-UF), `uf` e `cidade`; em `accounts`: `cnes`, `tipo_estabelecimento` e `cidade`. Profissional sem local de atendimento informado fica na conta "Profissionais de saúde sem vínculo informado".
 

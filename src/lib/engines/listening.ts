@@ -37,17 +37,21 @@ function trecho(texto: string, padrao: RegExp): string | null {
 }
 const corta = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
 
-/** RSS e vídeo são mídia: o texto é de quem publicou, não de um possível comprador. */
+/** RSS, estudo e vídeo são mídia: o texto é de quem publicou, não de um possível comprador. */
 export const origemDoSinal = (s: Pick<SinalLido, 'connector' | 'externalId'>): Leitura['origem'] =>
-  s.connector === 'rss' || s.externalId.startsWith('video:') ? 'publicação' : 'pessoa';
+  s.connector === 'rss' || s.connector === 'academia' || s.externalId.startsWith('video:') ? 'publicação' : 'pessoa';
 
 const LIDERANCA = /\b(ceo|cfo|coo|cto|presidente|diretora?|soci[oa]s?|proprietari[oa]|don[oa]|fundadora?|owner|founder)\b/;
 
+/** Quanto cada parte vale. Somam 100; cada empresa ajusta os seus no Radar de tendências. */
+export type Pesos = { aderencia: number; momento: number; decisao: number; discussao: number };
+export const PESOS_PADRAO: Pesos = { aderencia: 35, momento: 25, decisao: 20, discussao: 20 };
+
 /**
- * Pesos: aderência 35, momento 25, decisão 20, discussão 20.
+ * Pesos iniciais: aderência 35, momento 25, decisão 20, discussão 20.
  * `cargos` são os dos contatos da conta já vinculada ao sinal; sem conta, a decisão fica "a confirmar" e vale 0.
  */
-export function lerSinal(s: SinalLido, ofertas: Oferta[], cargos: string[] = [], agora = Date.now()): Leitura {
+export function lerSinal(s: SinalLido, ofertas: Oferta[], cargos: string[] = [], agora = Date.now(), pesos: Pesos = PESOS_PADRAO): Leitura {
   const origem = origemDoSinal(s), texto = `${s.title ?? ''}\n${s.body}`;
   const dor = origem === 'pessoa' ? trecho(s.body, DOR) : null, intencao = origem === 'pessoa' ? trecho(s.body, INTENCAO) : null;
   const [melhor] = ofertas.map((o) => ({ o, termos: o.termos.filter((t) => contemTermo(texto, t)) })).filter((x) => x.termos.length).sort((a, b) => b.termos.length - a.termos.length);
@@ -56,19 +60,19 @@ export function lerSinal(s: SinalLido, ofertas: Oferta[], cargos: string[] = [],
 
   const partes: Parte[] = [], falta: string[] = [];
   const alvo = Math.min(3, melhor?.o.termos.length ?? 1), forca = melhor ? Math.min(1, melhor.termos.length / alvo) : 0;
-  partes.push({ nome: 'Aderência à oferta', max: 35, pontos: Math.round(forca * (origem === 'pessoa' ? 35 : 18)), motivo: melhor ? `${melhor.o.nome}: ${melhor.termos.join(', ')}` : 'Nenhum termo das ofertas no texto' });
+  partes.push({ nome: 'Aderência à oferta', max: pesos.aderencia, pontos: Math.round(forca * (origem === 'pessoa' ? 1 : 18 / 35) * pesos.aderencia), motivo: melhor ? `${melhor.o.nome}: ${melhor.termos.join(', ')}` : 'Nenhum termo das ofertas no texto' });
 
   const dias = Math.max(0, Math.floor((agora - s.publishedAt.getTime()) / 864e5));
   // sem relação com a oferta, um post recente não é oportunidade
   const momento = !melhor ? 0 : dias <= 30 ? (intencao ? 25 : 15) : dias <= 90 ? 10 : 5;
-  partes.push({ nome: 'Momento', max: 25, pontos: momento, motivo: `Publicado há ${dias} ${dias === 1 ? 'dia' : 'dias'}${intencao ? ', com intenção citada' : ''}` });
+  partes.push({ nome: 'Momento', max: pesos.momento, pontos: Math.round((momento / 25) * pesos.momento), motivo: `Publicado há ${dias} ${dias === 1 ? 'dia' : 'dias'}${intencao ? ', com intenção citada' : ''}` });
 
   const lider = cargos.find((c) => LIDERANCA.test(semAcento(c)));
-  partes.push({ nome: 'Decisão', max: 20, pontos: lider ? 20 : 0, motivo: lider ? `Conta tem contato em cargo de liderança: ${lider}` : 'A confirmar' });
+  partes.push({ nome: 'Decisão', max: pesos.decisao, pontos: lider ? pesos.decisao : 0, motivo: lider ? `Conta tem contato em cargo de liderança: ${lider}` : 'A confirmar' });
   if (!lider) falta.push(cargos.length ? 'Nenhum contato de liderança na conta' : 'Quem decide a compra');
 
   const c = s.comments, discussao = !melhor ? 0 : c >= 100 ? 20 : c >= 50 ? 15 : c >= 10 ? 10 : c > 0 ? 5 : 0;
-  partes.push({ nome: 'Discussão', max: 20, pontos: discussao, motivo: `${c} ${c === 1 ? 'comentário' : 'comentários'} no post` });
+  partes.push({ nome: 'Discussão', max: pesos.discussao, pontos: Math.round((discussao / 20) * pesos.discussao), motivo: `${c} ${c === 1 ? 'comentário' : 'comentários'} no post` });
   return { ...base, prioridade: partes.reduce((n, p) => n + p.pontos, 0), partes, falta };
 }
 

@@ -9,6 +9,7 @@ import { DEFAULT_WEIGHTS, producerScore, regionalScore, type Dim } from './engin
 import { icpFit } from './engines/icp';
 import { CNAE_AGRO, temIcp } from './engines/icp';
 import { CATEGORIAS_CONTA, MODULOS, produtoDoTipo, type ModuloId, type TipoConta } from './modulos';
+import { contaConsumidores, salvarPessoa } from './consumo/pessoas';
 import { setorPorCnae } from './contatos/classificar';
 
 export async function getWeights(orgId: string) {
@@ -40,6 +41,7 @@ export type AccountInput = {
 
 /** Cria conta + oportunidade em "pesquisa", tenta enriquecer pelo CNPJ e dispara webhooks. */
 export async function createAccount(orgId: string, a: AccountInput, userId?: string) {
+  if (a.type === 'consumidor') return criarConsumidor(orgId, a, userId);
   const cnpj = a.cnpj?.replace(/\D/g, '') || null;
   let enrichment: unknown = null, name = a.name, ibge = a.ibge ?? null, cnae: string | null = null, uf = a.uf ?? null;
   if (cnpj) {
@@ -69,6 +71,15 @@ export async function createAccount(orgId: string, a: AccountInput, userId?: str
   baseMudou(orgId);
   await emit(orgId, 'account.created', { account: acc, opportunityId: opp.id });
   return acc;
+}
+
+/** Consumidor não vira empresa nem oportunidade: entra na conta única dos consumidores, sem repetir celular ou e-mail. */
+async function criarConsumidor(orgId: string, a: AccountInput, userId?: string) {
+  const c = a.contact;
+  await salvarPessoa(orgId, { nome: c?.name || a.name, telefone: c?.phone, email: c?.email, uf: a.uf, whatsapp: c?.whatsappOptIn, rcs: c?.smsOptIn, origem: a.source });
+  const [conta] = await db.select().from(schema.accounts).where(eq(schema.accounts.id, await contaConsumidores(orgId)));
+  if (a.note) await db.insert(schema.activities).values({ orgId, accountId: conta.id, userId, kind: 'nota', body: `${c?.name || a.name}: ${a.note}` });
+  return conta;
 }
 
 async function ensureMunicipality(ibge: number, name: string, uf: string) {

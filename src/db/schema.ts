@@ -1,11 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { customType,
+import { doublePrecision, customType,
   pgTable, uuid, text, integer, boolean, timestamp, jsonb, numeric, pgEnum, uniqueIndex, index, real,
 } from 'drizzle-orm/pg-core';
+import type { Conteudo } from '../lib/encarte/regras';
 import type { Evidencia, Intencao, Motivo, Passo, Perfil, SinalId } from '../lib/prospeccao/motor';
 
 export const roleEnum = pgEnum('role', ['admin', 'sdr', 'analista', 'cliente']);
-export const accountTypeEnum = pgEnum('account_type', ['produtor', 'instituicao', 'agroempresa', 'varejo', 'industria', 'saude', 'outros']);
+export const accountTypeEnum = pgEnum('account_type', ['produtor', 'instituicao', 'agroempresa', 'varejo', 'industria', 'saude', 'consumidor', 'outros']);
 export const stageEnum = pgEnum('stage', ['pesquisa', 'qualificada', 'proposta', 'ganha', 'perdida']);
 export const sentimentEnum = pgEnum('sentiment', ['positivo', 'negativo', 'neutro', 'revisar']);
 export const runStatusEnum = pgEnum('run_status', ['rodando', 'ok', 'erro']);
@@ -383,3 +384,80 @@ export const broadcastMedia = pgTable('broadcast_media', {
   bytes: bytea().notNull(),
   createdAt: ts(),
 }, (t) => [index('bm_org_midia').on(t.orgId, t.createdAt)]);
+
+/** O que a pessoa publica ou autoriza: do que gosta, o que quer e para quando, com consentimento (LGPD). Vale para consumidor (B2C) e para decisor (B2B). */
+export const contactProfiles = pgTable('contact_profiles', {
+  contactId: uuid().primaryKey().references(() => contacts.id, { onDelete: 'cascade' }),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  anoNascimento: integer(),
+  classe: text(), // A | B | C | D | E, informada pela origem
+  gosta: text().array().notNull().default([]),
+  quer: text(),
+  quando: text(), // chave de QUANDO (src/lib/consumo/regras.ts)
+  engajamento: integer().notNull().default(0), // 0 a 100
+  ultimoEngajamento: timestamp({ withTimezone: true }),
+  emailOptIn: boolean().notNull().default(false),
+  consentAt: timestamp({ withTimezone: true }),
+  consentSource: text(),
+  saiuEm: timestamp({ withTimezone: true }), // pediu para não receber nada
+  updatedAt: ts(),
+}, (t) => [index('cp_org').on(t.orgId)]);
+
+/** Público salvo do CDP: `filtro` é a mesma query da tela de audiências, então o segmento se atualiza sozinho. */
+export const audienceSegments = pgTable('audience_segments', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  nome: text().notNull(),
+  filtro: text().notNull().default(''),
+  createdAt: ts(),
+}, (t) => [uniqueIndex('as_org_nome').on(t.orgId, t.nome)]);
+
+export const stores = pgTable('stores', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  nome: text().notNull(),
+  endereco: text().notNull(),
+  lat: doublePrecision(),
+  lon: doublePrecision(),
+  createdAt: ts(),
+}, (t) => [index('st_org').on(t.orgId)]);
+
+/** Encarte Vivo: página pública em /e/<slug> com vídeo interativo, realidade aumentada, cupom e rota até a loja. */
+export const encartes = pgTable('encartes', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  slug: text().notNull(),
+  publicado: boolean().notNull().default(false),
+  conteudo: jsonb().$type<Conteudo>().notNull(),
+  isSample: boolean().notNull().default(false),
+  createdAt: ts(),
+  updatedAt: ts(),
+}, (t) => [uniqueIndex('enc_slug').on(t.slug), index('enc_org').on(t.orgId, t.createdAt)]);
+
+/** Uma linha por visita, tipo e alvo: repetir o clique soma em `valor`; em "tempo", `valor` são os segundos assistidos. A localização de quem visita nunca chega aqui. */
+export const encarteEvents = pgTable('encarte_events', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  encarteId: uuid().notNull().references(() => encartes.id, { onDelete: 'cascade' }),
+  visita: text().notNull(),
+  tipo: text().notNull(),
+  alvo: text().notNull().default(''),
+  valor: integer().notNull().default(1),
+  contactId: uuid().references(() => contacts.id, { onDelete: 'set null' }),
+  createdAt: ts(),
+}, (t) => [uniqueIndex('ee_unico').on(t.encarteId, t.visita, t.tipo, t.alvo), index('ee_quando').on(t.encarteId, t.createdAt), index('ee_contato').on(t.contactId).where(sql`${t.contactId} is not null`)]);
+
+export const encarteCoupons = pgTable('encarte_coupons', {
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: uuid().notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  encarteId: uuid().notNull().references(() => encartes.id, { onDelete: 'cascade' }),
+  visita: text().notNull(),
+  codigo: text().notNull(),
+  oferta: text().notNull(), // perto | longe | padrao
+  texto: text().notNull(),
+  validoAte: timestamp({ withTimezone: true }).notNull(),
+  contactId: uuid().references(() => contacts.id, { onDelete: 'set null' }),
+  usadoEm: timestamp({ withTimezone: true }),
+  lojaId: uuid().references(() => stores.id, { onDelete: 'set null' }),
+  createdAt: ts(),
+}, (t) => [uniqueIndex('ec_codigo').on(t.orgId, t.codigo), uniqueIndex('ec_visita').on(t.encarteId, t.visita)]);

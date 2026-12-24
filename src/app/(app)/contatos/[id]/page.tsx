@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { and, desc, eq } from 'drizzle-orm';
+import { notFound, redirect } from 'next/navigation';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { requireSession } from '@/lib/auth';
 import { getWeights, indexMap } from '@/lib/services';
@@ -10,6 +10,7 @@ import { SETORES } from '@/lib/contatos/classificar';
 import { CATEGORIAS_CONTA, PRODUTOS, TIPOS_CONTA } from '@/lib/modulos';
 import { CADENCES, cadenciaDe } from '@/lib/cadences';
 import { Bar, brl, dt, dth, Head, Score, STAGES } from '@/components/ui';
+import { PerfilPessoa } from '../../audiencias/perfil';
 import { addNote, classifyAccount, setPhone, setSmsOptIn, setStage, setWhatsappOptIn, toggleCadence, updateOpp, updateOwn } from '../../actions';
 
 export default async function Conta({ params }: { params: Promise<{ id: string }> }) {
@@ -19,9 +20,11 @@ export default async function Conta({ params }: { params: Promise<{ id: string }
     .leftJoin(schema.municipalities, eq(schema.municipalities.ibge, schema.accounts.ibge))
     .where(and(eq(schema.accounts.id, id), eq(schema.accounts.orgId, s.org)));
   if (!row) notFound();
+  if (row.a.type === 'consumidor') redirect('/audiencias');
   const { a, m } = row;
   const [opp] = await db.select().from(schema.opportunities).where(eq(schema.opportunities.accountId, id));
   const contacts = await db.select().from(schema.contacts).where(eq(schema.contacts.accountId, id)).orderBy(schema.contacts.name).limit(100);
+  const perfis = contacts.length ? await db.select().from(schema.contactProfiles).where(inArray(schema.contactProfiles.contactId, contacts.map((c) => c.id))) : [];
   const acts = await db.select().from(schema.activities).where(eq(schema.activities.accountId, id)).orderBy(desc(schema.activities.at)).limit(30);
   const sims = await db.select().from(schema.simulations).where(eq(schema.simulations.accountId, id)).orderBy(desc(schema.simulations.createdAt)).limit(3);
   const signals = await db.select().from(schema.signals).where(eq(schema.signals.accountId, id));
@@ -55,7 +58,7 @@ export default async function Conta({ params }: { params: Promise<{ id: string }
           </div>}
           <form action={classifyAccount} className="card"><h2>Classificação na base</h2>
             <input type="hidden" name="id" value={a.id} />
-            <div className="f"><label htmlFor="cl-type">Categoria</label><select id="cl-type" name="type" defaultValue={a.type}>{TIPOS_CONTA.map((t) => <option key={t} value={t}>{CATEGORIAS_CONTA[t].nome}</option>)}</select></div>
+            <div className="f"><label htmlFor="cl-type">Categoria</label><select id="cl-type" name="type" defaultValue={a.type}>{TIPOS_CONTA.filter((t) => t !== 'consumidor').map((t) => <option key={t} value={t}>{CATEGORIAS_CONTA[t].nome}</option>)}</select></div>
             <div className="row"><div className="f" style={{ flex: 2 }}><label htmlFor="cl-setor">Setor</label><select id="cl-setor" name="setor" defaultValue={a.setor ?? ''}><option value="">Não classificado</option>{[...new Set([...(a.setor ? [a.setor] : []), ...SETORES])].map((x) => <option key={x}>{x}</option>)}</select></div>
               <div className="f" style={{ flex: 1 }}><label htmlFor="cl-uf">UF</label><input id="cl-uf" name="uf" maxLength={2} defaultValue={a.uf ?? m?.uf ?? ''} /></div></div>
             <label className="muted row"><input type="checkbox" name="optOut" defaultChecked={a.optOut} style={{ minHeight: 0 }} /> Pediu para não ser contatado (opt-out)</label>
@@ -70,6 +73,7 @@ export default async function Conta({ params }: { params: Promise<{ id: string }
             {c.whatsappOptIn
               ? <form action={setWhatsappOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="0" /><span className="ok note">WhatsApp com opt-in</span><button className="sm">Retirar opt-in WhatsApp</button></form>
               : <form action={setWhatsappOptIn} className="row" style={{ marginTop: 4 }}><input type="hidden" name="contact" value={c.id} /><input type="hidden" name="on" value="1" /><input name="origem" placeholder="Como autorizou o WhatsApp" aria-label="Origem do opt-in de WhatsApp" style={{ flex: 1 }} required /><button className="sm" disabled={!c.phone}>Registrar opt-in WhatsApp</button></form>}
+            <PerfilPessoa contato={c.id} nome={c.name} p={perfis.find((x) => x.contactId === c.id)} />
           </div>) : <p className="muted">Nenhum decisor cadastrado.</p>}</div>
         </div>
         <div className="grid" style={{ alignContent: 'start' }}>

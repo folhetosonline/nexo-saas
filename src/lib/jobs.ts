@@ -21,20 +21,22 @@ async function endRun(id: string, status: 'ok' | 'erro', itemsIn: number, messag
   await db.update(schema.syncRuns).set({ status, itemsIn, message, finishedAt: new Date() }).where(eq(schema.syncRuns.id, id));
 }
 
-/** Coleta um conector de listening para uma organização, classifica e grava sinais novos. */
-export async function runListening(orgId: string, connector: string) {
+/** Coleta um conector de listening para uma organização, classifica e grava sinais novos. Com `modulo`, lê só os temas dele (mais rápido) e não adianta o relógio dos outros. */
+export async function runListening(orgId: string, connector: string, modulo?: string) {
   const c = LISTENING[connector];
   if (!c) throw new Error(`Conector desconhecido: ${connector}`);
   const [conn] = await db.select().from(schema.connections).where(and(eq(schema.connections.orgId, orgId), eq(schema.connections.connector, connector)));
   if (conn && !conn.enabled) return { skipped: 'desativado' };
   if (!conn?.secret && missingEnv(c.meta).length) return { skipped: `não conectado (${missingEnv(c.meta).join(', ')})` };
   if (conn && conn.usedThisMonth >= conn.monthlyQuota) return { skipped: 'cota mensal atingida' };
-  const ativos = (await db.select().from(schema.topics).where(and(eq(schema.topics.orgId, orgId), eq(schema.topics.active, true))));
+  const ativos = (await db.select().from(schema.topics).where(and(eq(schema.topics.orgId, orgId), eq(schema.topics.active, true), modulo ? eq(schema.topics.modulo, modulo) : undefined)));
   const moduloDo = new Map(ativos.map((t) => [t.term, t.modulo])), topics = ativos.map((t) => t.term);
   if (!topics.length) return { skipped: 'sem tópicos' };
   const runId = await startRun(orgId, connector);
   try {
-    const since = conn?.lastRunAt ? new Date(conn.lastRunAt.getTime() - 3600e3) : new Date(Date.now() - 30 * 864e5);
+    // tema novo desde a última coleta: busca os últimos 30 dias dele também
+    const temaNovo = ativos.some((t) => conn?.lastRunAt && t.createdAt > conn.lastRunAt);
+    const since = conn?.lastRunAt && !temaNovo ? new Date(conn.lastRunAt.getTime() - 3600e3) : new Date(Date.now() - 30 * 864e5);
     const items = await c.run({ topics, since, config: conn?.config ?? {}, secret: conn?.secret ? decrypt(conn.secret) : null });
     let created = 0;
     for (const it of items) {
@@ -46,8 +48,8 @@ export async function runListening(orgId: string, connector: string) {
         .returning({ id: schema.signals.id, createdAt: schema.signals.createdAt });
       if (row && Date.now() - row.createdAt.getTime() < 60000) { created++; await emit(orgId, 'signal.created', { id: row.id, connector, topic: it.topic, url: it.url }); }
     }
-    await db.insert(schema.connections).values({ orgId, connector, lastRunAt: new Date(), usedThisMonth: 1, lastError: null })
-      .onConflictDoUpdate({ target: [schema.connections.orgId, schema.connections.connector], set: { lastRunAt: new Date(), lastError: null, usedThisMonth: sql`${schema.connections.usedThisMonth} + 1` } });
+    await db.insert(schema.connections).values({ orgId, connector, lastRunAt: modulo ? null : new Date(), usedThisMonth: 1, lastError: null })
+      .onConflictDoUpdate({ target: [schema.connections.orgId, schema.connections.connector], set: { ...(modulo ? {} : { lastRunAt: new Date() }), lastError: null, usedThisMonth: sql`${schema.connections.usedThisMonth} + 1` } });
     await endRun(runId, 'ok', created, `${items.length} itens lidos, ${created} novos`);
     return { read: items.length, created };
   } catch (e) {

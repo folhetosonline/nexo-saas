@@ -52,6 +52,15 @@ export const REGUAS: { id: string; nome: string; descricao: string; publico: 'pr
       { id: 'h4', dia: 12, canal: 'email', condicao: 'sem_resposta', assunto: 'Re: uma pergunta rápida', texto: 'Olá, {{primeiro_nome}},\n\nRetomo só para saber se o assunto cabe agora ou se é melhor eu voltar em outro momento.\n\n{{vendedor}}\nNEXO\n\nPara não receber mais, use o link de descadastro abaixo.' },
     ],
   },
+  ...(['cdp', 'encarte'] as const).map((modulo) => ({
+    id: `${modulo}-ofertas`, nome: 'Consumidor · Ofertas da semana (WhatsApp, RCS e e-mail)', publico: '' as const, modulo,
+    descricao: 'Começa no WhatsApp, reforça por RCS (com SMS de reserva) e fecha no e-mail. Cada canal só vai para quem autorizou.',
+    passos: [
+      { id: 'c1', dia: 0, canal: 'whatsapp', condicao: 'todos', formato: 'texto', texto: 'Olá, {{primeiro_nome}}! As ofertas da semana já estão no ar. Toque para ver os preços, pegar o seu cupom e achar a loja mais perto. Para sair da lista, responda PARE.', botoes: 'Quero ver\nAgora não' },
+      { id: 'c2', dia: 2, canal: 'rcs', condicao: 'sem_resposta', formato: 'texto', titulo: 'Seu cupom ainda está valendo', texto: '{{primeiro_nome}}, o encarte da semana termina logo. Veja as ofertas e use o cupom na loja. Para sair, responda PARE.', botoes: 'Ver ofertas\nAgora não' },
+      { id: 'c3', dia: 4, canal: 'email', condicao: 'sem_resposta', assunto: '{{primeiro_nome}}, últimos dias das ofertas', texto: 'Olá, {{primeiro_nome}},\n\nSeparamos as ofertas da semana e um cupom para você usar na loja mais perto.\n\nAté logo!\n\nPara não receber mais, use o link de descadastro abaixo.' },
+    ] satisfies Passo[],
+  })),
   { id: 'vazia', nome: 'Régua em branco', publico: '', descricao: 'Comece do zero.', passos: [] },
 ];
 
@@ -60,4 +69,6 @@ export const WHATSAPP_INICIAL: Record<ModuloId, Pick<Passo, 'texto' | 'botoes' |
   agro: { texto: 'Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO. Ajudamos produtores a trocar máquina e armazenar sem hipotecar a fazenda, com consórcio em ondas. Posso te mandar uma simulação?', botoes: 'Quero a simulação\nAgora não', formato: 'midia', midia: 'maquinario' },
   retail: { texto: 'Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO. Reunimos numa base só as empresas, os decisores e os sinais de mercado de cada setor do varejo e da indústria. Posso te mostrar em 20 minutos?', botoes: 'Quero ver\nAgora não', formato: 'texto' },
   hcp: { texto: 'Olá, {{primeiro_nome}}! Aqui é {{vendedor}}, da NEXO. Trabalhamos com inteligência comercial para a área da saúde. Posso te mostrar em 20 minutos?', botoes: 'Quero ver\nAgora não', formato: 'texto' },
+  cdp: { texto: 'Olá, {{primeiro_nome}}! As ofertas da semana já estão no ar. Quer ver os preços e pegar o seu cupom?', botoes: 'Quero ver\nAgora não', formato: 'texto' },
+  encarte: { texto: 'Olá, {{primeiro_nome}}! O encarte da semana já está no ar. Quer ver as ofertas e pegar o seu cupom?', botoes: 'Quero ver\nAgora não', formato: 'texto' },
 };

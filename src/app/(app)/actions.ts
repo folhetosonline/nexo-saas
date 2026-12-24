@@ -76,6 +76,7 @@ export async function addNote(f: FormData) {
 /** Classificação da conta na base única: categoria (define o módulo), setor, UF e opt-out. */
 export async function classifyAccount(f: FormData) {
   const s = await requireSession(['admin', 'sdr', 'analista']);
+  if (tipoDe(f) === 'consumidor') return;
   await db.update(schema.accounts).set({ type: tipoDe(f), setor: str(f, 'setor') || null, uf: str(f, 'uf').toUpperCase().slice(0, 2) || null, optOut: f.get('optOut') === 'on', updatedAt: new Date() })
     .where(and(eq(schema.accounts.id, str(f, 'id')), eq(schema.accounts.orgId, s.org)));
   baseMudou(s.org);
@@ -160,7 +161,7 @@ export async function convertSignal(f: FormData) {
   }, s.uid);
   await db.update(schema.signals).set({ accountId: acc.id, reviewed: true }).where(eq(schema.signals.id, sig.id));
   await emit(s.org, 'signal.converted', { signalId: sig.id, accountId: acc.id });
-  redirect(`/contatos/${acc.id}`);
+  redirect(acc.type === 'consumidor' ? `/audiencias?q=${encodeURIComponent(str(f, 'name') || `A identificar · ${sig.author ?? sig.connector}`)}` : `/contatos/${acc.id}`);
 }
 export async function runConnectorNow(f: FormData) {
   const s = await requireSession(['admin', 'analista']);

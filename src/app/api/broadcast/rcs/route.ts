@@ -22,7 +22,7 @@ async function elegiveis(org: string, ids?: string[]) {
   return rows.flatMap(({ c, a, muni, uf }) => {
     const to = e164(c.phone);
     if (!to) return [];
-    const contato: Contato = { id: c.id, nome: c.name, cargo: c.role, empresa: a.name, contaId: a.id, tipo: a.type, municipio: muni, uf, cultura: a.culture, areaHa: a.areaHa, etapa: null, email: c.email, telefone: to, whatsappOptIn: c.whatsappOptIn, optOut: false };
+    const contato: Contato = { id: c.id, nome: c.name, cargo: c.role, empresa: a.name, contaId: a.id, tipo: a.type, municipio: c.cidade ?? muni, uf: c.uf ?? uf, cultura: a.culture, areaHa: a.areaHa, etapa: null, email: c.email, telefone: to, whatsappOptIn: c.whatsappOptIn, optOut: false };
     return [{ to, contato, accountId: a.id }];
   });
 }

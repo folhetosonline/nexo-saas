@@ -19,8 +19,8 @@ const novoId = () => Math.random().toString(36).slice(2, 8);
 type Salva = { id: string; nome: string; passos: Passo[] };
 const LS = 'nexo.broadcast.reguas';
 
-export function BroadcastView({ publico, vendedor, podeEnviar, modulo }: { modulo: ModuloId; publico: Contato[]; vendedor: string; podeEnviar: boolean }) {
-  const REGUAS = useMemo(() => TODAS.filter((r) => !r.modulo || r.modulo === modulo), [modulo]);
+export function BroadcastView({ publico, vendedor, podeEnviar, modulo, linkPronto }: { modulo: ModuloId; /** Encarte Vivo no ar: vira o botão dos passos prontos do consumidor. */ linkPronto?: string | null; publico: Contato[]; vendedor: string; podeEnviar: boolean }) {
+  const REGUAS = useMemo(() => TODAS.filter((r) => !r.modulo || r.modulo === modulo).map((r) => (linkPronto && r.modulo ? { ...r, passos: r.passos.map((p) => (p.canal === 'whatsapp' || p.canal === 'rcs' ? { ...p, link: linkPronto, linkTexto: 'Ver o encarte' } : p.canal === 'email' ? { ...p, texto: p.texto.replace('\n\nAté logo!', `\n\n${linkPronto}\n\nAté logo!`) } : p)) } : r)), [modulo, linkPronto]);
   // público
   const [tipo, setTipo] = useState<'' | TipoConta>(modulo === 'agro' ? 'produtor' : '');
   const [uf, setUf] = useState(''), [etapa, setEtapa] = useState(''), [q, setQ] = useState('');

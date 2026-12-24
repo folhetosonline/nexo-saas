@@ -19,7 +19,7 @@ export function CookieBar() {
 
   useEffect(() => {
     const rever = new URLSearchParams(window.location.search).get('cookies') === 'rever';
-    setAberta(rever || !lerEscolha());
+    setAberta(rever || (!lerEscolha() && !window.location.pathname.startsWith('/e/'))); // o encarte público não grava cookies
   }, []);
 
   function escolher(v: 'aceito' | 'rejeitado') {
